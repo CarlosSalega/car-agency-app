@@ -23,9 +23,15 @@ import { demo } from "./demo";
  * and the generic wording of a WhatsApp message.
  */
 
-/** The platform itself, as the landing and the document title present it. */
+/** The platform itself, as the landing and the document title present it.
+ *
+ * `name` is the project's actual name, not a slogan: a wordmark that reads as
+ * a catchphrase is neither a name nor a slogan, and the owner corrected it
+ * (feature log L7). The value proposition lives in the landing's hero, where
+ * it belongs.
+ */
 export const PRODUCT = {
-  name: "Tu concesionaria digital",
+  name: "Car Agency App",
   description:
     "Publicá tu catálogo de autos, compartí un link y recibí consultas.",
 } as const;
