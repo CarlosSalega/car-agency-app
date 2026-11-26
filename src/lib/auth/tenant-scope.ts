@@ -28,7 +28,15 @@ export async function requireTenantScope(): Promise<{
   const session = await requireAuthSession();
   const scope = await getTenantScope(session.user);
 
-  if (scope === null) redirect("/onboarding");
+  if (scope === null) {
+    // Only an OWNER can still be tenant-less through normal use (the signup
+    // → wizard path). Anyone else without a dealership is an account problem:
+    // the admin layout blocks that screen with an explanation, and sending it
+    // to /onboarding would loop, because the wizard redirects non-OWNERs back
+    // to /admin.
+    if (session.user.role !== "OWNER") redirect("/admin");
+    redirect("/onboarding");
+  }
 
   return { session, scope };
 }

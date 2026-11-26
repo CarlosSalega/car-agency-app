@@ -144,13 +144,20 @@ export default async function CarDetailPage({
   let sellerPhone = sellerPhoneRaw ? sellerPhoneRaw.replace(/\D/g, "") : "";
 
   if (!sellerPhone) {
+    // The fallback link is this dealership's, not the first WhatsApp link in
+    // the database: a page under this tenant must never surface another
+    // dealership's contact number.
     const whatsappLink = await prisma.linkTreeLink.findFirst({
-      where: { isActive: true, category: "CONTACT", iconKey: "whatsapp" },
+      where: {
+        tenantId: car.tenantId,
+        isActive: true,
+        category: "CONTACT",
+        iconKey: "whatsapp",
+      },
       orderBy: { sortOrder: "asc" },
       select: { href: true },
     });
-    // The tenant's own composed number is the last fallback: the deployment's
-    // env variable belongs to the product, not to this dealership.
+    // The tenant's own composed number is the last fallback.
     sellerPhone =
       extractWhatsAppPhone(whatsappLink?.href ?? "") || site.whatsapp.digits;
   }
@@ -221,7 +228,11 @@ export default async function CarDetailPage({
 
         <section className="border-border border-t pt-8">
           <div className="mx-auto max-w-xl">
-            <LeadForm carSlug={car.slug} carTitle={car.title} />
+            <LeadForm
+              carSlug={car.slug}
+              carTitle={car.title}
+              tenantSlug={tenant}
+            />
           </div>
 
           {whatsappHref ? (

@@ -65,6 +65,24 @@ export default async function AdminLayout({
     redirect("/onboarding");
   }
 
+  // A dealership-less account that is neither an OWNER (the wizard is theirs)
+  // nor platform staff has nothing to show and nothing to create. Block here
+  // instead of redirecting: `/onboarding` answers non-OWNERs with a redirect
+  // back to `/admin`, so a redirect would loop between the two screens.
+  if (!dealership && session.user.role !== "ADMIN") {
+    return (
+      <div className="flex min-h-svh items-center justify-center p-6">
+        <div className="max-w-md space-y-2 text-center">
+          <h1 className="text-xl font-semibold">Cuenta sin concesionaria</h1>
+          <p className="text-muted-foreground">
+            Tu cuenta todavía no está vinculada a una concesionaria. Contactate
+            con quien administra el negocio para que te dé de alta en una.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <AdminShell user={session.user} dealership={dealership}>
       <Suspense fallback={<AdminLoadingFallback />}>{children}</Suspense>

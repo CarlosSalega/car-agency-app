@@ -27,45 +27,29 @@ const MAX_SOURCE_LENGTH = 300;
 /**
  * The dealership whose page produced this inquiry.
  *
- * There is no session here — the visitor is anonymous — so the tenant has to come
- * from the request itself: the payload's `tenantSlug` when the page sends one,
- * and otherwise the first segment of the `Referer`, which is the dealership's own
- * URL (`/{slug}/autos/...`). `getPublicTenantBySlug` only answers for an ACTIVE
- * tenant, and `null` means "we cannot tell", which the caller answers with a 400
- * rather than filing the lead under a dealership the person never visited.
+ * There is no session here — the visitor is anonymous — so the tenant comes
+ * from the form's `tenantSlug`, which the public page sets when it renders the
+ * form (the visitor never types it). The `Referer` header is deliberately NOT
+ * an authority: a crafted request carries whatever headers and body it wants.
  *
- * Resolving it here (and not in the page) is what keeps `Lead.tenantId` honest:
- * the browser cannot name a dealership the form is not on.
+ * What that means honestly:
+ *
+ * 1. **The named tenant must be an ACTIVE one** (`getPublicTenantBySlug`
+ *    answers `null` otherwise), and `null` is a 400 — the lead is never filed
+ *    under a dealership nobody named.
+ * 2. **The car association is server-verified**: the slug lookup is bound to
+ *    the resolved tenant, so a forged pairing cannot attach dealership A's car
+ *    to a lead filed in dealership B — the lookup misses and the lead loses its
+ *    subject.
+ * 3. **A public inquiry endpoint is inherently pointable.** An anonymous POST
+ *    naming dealership B files a (car-less) inquiry into B's panel; that is
+ *    spam, not a data leak — leads are write-only from the public, and the rate
+ *    limiter above is the mitigation. Do not claim more than that here.
  */
-async function tenantIdFrom(
-  request: NextRequest,
-  body: unknown,
-): Promise<string | null> {
-  const claimed =
-    typeof body === "object" && body !== null
-      ? (body as Record<string, unknown>).tenantSlug
-      : undefined;
+async function tenantIdFrom(tenantSlug: string): Promise<string | null> {
+  const tenant = await getPublicTenantBySlug(tenantSlug);
 
-  if (typeof claimed === "string" && claimed.trim() !== "") {
-    const tenant = await getPublicTenantBySlug(claimed);
-
-    if (tenant) return tenant.id;
-  }
-
-  const referer = request.headers.get("referer");
-  if (!referer) return null;
-
-  try {
-    const segment = new URL(referer).pathname.split("/").filter(Boolean)[0];
-
-    if (!segment) return null;
-
-    const tenant = await getPublicTenantBySlug(segment);
-
-    return tenant?.id ?? null;
-  } catch {
-    return null;
-  }
+  return tenant?.id ?? null;
 }
 
 function sourceFrom(request: NextRequest): string | undefined {
@@ -129,13 +113,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { name, phone, email, message, carSlug, attribution } = parsed.data;
+  const { name, phone, email, message, carSlug, tenantSlug, attribution } =
+    parsed.data;
 
   try {
-    // The dealership the visitor was reading when they submitted. `null` means
-    // the request does not say which one, and filing it anywhere would put one
-    // dealership's inquiry in another's panel.
-    const tenantId = await tenantIdFrom(request, body);
+    // The dealership the form names. `null` means the slug does not resolve to
+    // an ACTIVE tenant, and filing it anywhere would put one dealership's
+    // inquiry in another's panel.
+    const tenantId = await tenantIdFrom(tenantSlug);
 
     if (tenantId === null) {
       return NextResponse.json(
