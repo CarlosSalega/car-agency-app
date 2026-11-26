@@ -96,10 +96,13 @@ export default async function TenantLandingPage({
   }
 
   const [cars, totalCars, reviews, reviewSummary, session] = await Promise.all([
-    getPublicLatestCars(9),
-    getPublicCarsCount({}),
-    getPublishedReviews(),
-    getPublishedReviewSummary(),
+    // Every read carries the dealership the URL names (`site.id` is the tenant
+    // slug): the inventory, the count and the testimonials are that
+    // dealership's rows, and the cache keys carry the same tenant.
+    getPublicLatestCars(site.id, 9),
+    getPublicCarsCount(site.id, {}),
+    getPublishedReviews(site.id),
+    getPublishedReviewSummary(site.id),
     getSession(),
   ]);
 

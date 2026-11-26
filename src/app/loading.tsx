@@ -1,41 +1,39 @@
 import { SquareLoader } from "@/components/ui/square-loader";
-import { activeSite } from "@/site/active";
-import Image from "next/image";
 
 /**
- * The global loading state.
+ * The global loading state, product surface (S7/T7).
  *
- * It carries a **skeleton of the header** — the real logo, placeholder bars where
- * the nav, the search and the call to action go — for two reasons:
+ * It used to render the build-time `activeSite` — which is the demo client — so a
+ * navigation showed one dealership's wordmark over the product's own pages, and
+ * over another dealership's while its tenant row was still loading. Since T7 this
+ * file names no business: it is the skeleton of the **product's** header, and the
+ * grey block where a logo goes is a placeholder, exactly like the nav bars.
  *
- * 1. The header lives inside each page, not in a shared layout, so navigating
- *    unmounts it and mounts it again. A blank screen with a loader in the middle
- *    makes the brand blink; keeping the logo in place hides that.
+ * The rest of the reasons survive from the previous version because they were
+ * right:
+ *
+ * 1. It carries a **skeleton of the header** — placeholder bars where the logo,
+ *    the nav, the search and the call to action go — because the header lives
+ *    inside each page, not in a shared layout, so navigating unmounts it and
+ *    mounts it again. Keeping the shape in place hides that blink.
  * 2. The placeholders are the real heights, so when the page arrives nothing moves.
- *
- * They are not the real controls: a nav link here would point at a section that
- * does not exist yet, and a search box would search a page that is still loading.
- * Grey blocks say "coming" without lying.
+ * 3. They are not the real controls: a nav link here would point at a section
+ *    that does not exist yet, and a search box would search a page that is still
+ *    loading. Grey blocks say "coming" without lying.
  *
  * It is a flow container, not a `fixed inset-0` overlay with `backdrop-blur`:
  * blocking and blurring the whole page for a navigation that lasts a few hundred
  * milliseconds makes the wait feel longer.
  */
-
 export default function GlobalLoading() {
-  const { assets, identity } = activeSite;
-
   return (
     <div className="bg-background flex min-h-screen flex-col">
       <header className="border-border bg-background border-b">
         <div className="mx-auto flex min-h-[56px] w-full max-w-[1320px] items-center gap-2 px-4 py-2 md:min-h-[68px] md:gap-6 md:px-8 xl:gap-8">
-          <Image
-            src={assets.wordmark.src}
-            alt={identity.name}
-            width={assets.wordmark.width}
-            height={assets.wordmark.height}
-            className="h-4 w-auto opacity-70 md:h-5"
-            preload
+          {/* El logo: un bloque, no la marca de ninguna concesionaria. */}
+          <span
+            aria-hidden="true"
+            className="bg-surface block h-4 w-24 md:h-5 md:w-28"
           />
 
           {/* Nav: cinco etiquetas, sólo en escritorio. */}

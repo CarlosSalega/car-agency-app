@@ -9,7 +9,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getPublicCarBySlug, getPublicCarSlugs } from "@/lib/queries";
 import { getTenantSite } from "@/lib/tenants/public-tenant";
-import { sitePath } from "@/site/paths";
+import { siteBasePath, sitePath } from "@/site/paths";
 
 import Footer from "@/app/(landing)/components/Footer";
 import { SiteHeader } from "@/app/(landing)/components/SiteHeader";
@@ -203,6 +203,7 @@ export default async function CarDetailPage({
     {
       siteUrl: site.url,
       // The item's URL is inside the dealership, not at the domain root.
+      basePath: siteBasePath(site),
       dealerName: site.identity.name,
       imageUrl: (key) => `${site.url}/api/images/${key}`,
       fallbackImageUrl: `${site.url}${FALLBACK_IMAGE}`,

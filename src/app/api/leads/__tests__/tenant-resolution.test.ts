@@ -112,4 +112,22 @@ describe("public lead POST tenant resolution", () => {
     expect(state.leadCreate.mock.calls[0][0].data.carId).toBeUndefined();
     expect(state.leadCreate.mock.calls[0][0].data.tenantId).toBe("tenant-b");
   });
+
+  it("keeps the referer as display-only source, never as the tenant", async () => {
+    // `Lead.source` is what the panel prints under an inquiry. It is a claim the
+    // browser makes, so nothing security-relevant reads it: the tenant is the
+    // form's `tenantSlug`, even when the referer names a different dealership.
+    const r = await post(
+      { ...visitor, tenantSlug: "autos-a" },
+      "http://localhost/autos-b/catalogo?utm_source=instagram",
+    );
+
+    expect(r.status).toBe(201);
+
+    const data = state.leadCreate.mock.calls[0][0].data;
+    expect(data.tenantId).toBe("tenant-a");
+    // Origin and path only: the query string is tracking data, and the column is
+    // a short display string.
+    expect(data.source).toBe("http://localhost/autos-b/catalogo");
+  });
 });

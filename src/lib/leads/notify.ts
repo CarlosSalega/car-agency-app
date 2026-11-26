@@ -1,4 +1,3 @@
-import { activeSite } from "@/site/active";
 import {
   isEmailConfigured,
   sendEmail,
@@ -35,7 +34,12 @@ export interface NotifyLeadInput {
   email?: string | null;
   message?: string | null;
   carTitle?: string | null;
-  carSlug?: string | null;
+  /** The car's live public URL, built by the caller that knows the request's
+   * origin and the dealership's segment. This module builds no URLs: it does
+   * not know either fact, and guessing the demo origin is how a notification
+   * ended up linking a removed route. */
+  carUrl?: string | null;
+  adminUrl: string;
 }
 
 export type NotifyLeadResult =
@@ -73,10 +77,8 @@ export async function notifyNewLead(
     email: input.email,
     message: input.message,
     carTitle: input.carTitle,
-    carUrl: input.carSlug ? `${activeSite.url}/autos/${input.carSlug}` : null,
-    // T1.4 creates `/admin/leads`. Until it exists, point at the panel that does:
-    // a notification linking to a 404 is worse than one linking a level up.
-    adminUrl: `${activeSite.url}/admin`,
+    carUrl: input.carUrl ?? null,
+    adminUrl: input.adminUrl,
     receivedAt: now(),
   });
 

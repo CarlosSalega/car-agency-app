@@ -95,9 +95,11 @@ export default async function TenantCatalogoPage({
   const filters = buildFilters(query);
 
   const [cars, total, brands, session] = await Promise.all([
-    getPublicCarsList(filters, skip, limit),
-    getPublicCarsCount(filters),
-    getBrandsWithModels(),
+    // The list, the count that feeds the pagination and the filter bar's brands
+    // are all this dealership's rows (`site.id` is the tenant slug).
+    getPublicCarsList(site.id, filters, skip, limit),
+    getPublicCarsCount(site.id, filters),
+    getBrandsWithModels(site.id),
     getSession(),
   ]);
 

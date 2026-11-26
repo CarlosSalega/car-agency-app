@@ -182,7 +182,13 @@ export async function POST(request: NextRequest) {
       email,
       message,
       carTitle: carTitleWithBrand,
-      carSlug,
+      // Built here because this is the only place that knows both facts the
+      // URL needs: the request's origin and the dealership's segment.
+      carUrl:
+        carSlug && tenantId
+          ? `${new URL(request.url).origin}/${tenantSlug}/autos/${carSlug}`
+          : null,
+      adminUrl: `${new URL(request.url).origin}/admin`,
     });
 
     if (!notification.sent) {

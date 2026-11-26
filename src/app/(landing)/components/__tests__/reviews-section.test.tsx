@@ -19,6 +19,10 @@ import Reviews from "../Reviews";
  *    `getPublishedReviewSummary`. It used to be a literal — the previous client's
  *    real 5.0 from six reviews — which any deployment would have published no
  *    matter what its own rows said.
+ *
+ * Since T7 both reads are scoped by the dealership whose page is rendered (the
+ * site's id, which is the tenant slug): a landing that listed every tenant's rows
+ * would print a neighbour's customers as this dealership's proof.
  */
 
 const { getPublishedReviews, getPublishedReviewSummary } = vi.hoisted(() => ({
@@ -61,6 +65,17 @@ describe("the public reviews section", () => {
 
   it("renders nothing when no review is published", async () => {
     await expect(Reviews({ site: demo })).resolves.toBeNull();
+  });
+
+  it("reads the testimonials of the dealership whose page is rendered", async () => {
+    // Not the build-time client and not "all rows": the site's id is the tenant
+    // slug of the URL being served (S3/T7).
+    const anotherDealership = { ...demo, id: "otro-local" };
+
+    await Reviews({ site: anotherDealership });
+
+    expect(getPublishedReviews).toHaveBeenCalledWith("otro-local");
+    expect(getPublishedReviewSummary).toHaveBeenCalledWith("otro-local");
   });
 
   it("renders the published testimonial, verbatim", async () => {
