@@ -3,15 +3,40 @@ import { NextResponse, type NextRequest } from "next/server";
 import { revalidateBrands, revalidateModels } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  tenantWhere,
+  writeTenantId,
+  TENANT_ANCHOR_REQUIRED_MESSAGE,
+} from "@/lib/tenants/context";
 
+/**
+ * Models, scoped to the caller's dealership (T6).
+ *
+ * Same reasoning as the brands endpoint: the model is tenant-owned since T1 and
+ * the car form reads this list.
+ */
 export async function GET(request: NextRequest) {
   try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    }
+
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
     const { searchParams } = new URL(request.url);
     const brandId = searchParams.get("brandId");
 
     const models = await prisma.model.findMany({
-      where: brandId ? { brandId } : undefined,
+      where: {
+        ...tenantWhere(resolved.scope),
+        ...(brandId ? { brandId } : {}),
+      },
       orderBy: { name: "asc" },
       include: { brand: true },
     });
@@ -33,6 +58,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const scope = resolved.scope;
     const data = await request.json();
 
     if (!data.name?.trim()) {
@@ -49,8 +81,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const brand = await prisma.brand.findUnique({
-      where: { id: data.brandId },
+    // Scoped: a brand from another dealership does not exist for this caller.
+    const brand = await prisma.brand.findFirst({
+      where: { id: data.brandId, ...tenantWhere(scope) },
     });
 
     if (!brand) {
@@ -60,9 +93,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Transitional single-tenant resolution (T6 replaces it with the session's
-    // tenant).
-    const tenantId = await getActiveTenantId();
+    // The brand is the anchor: a model belongs to the dealership of its brand.
+    const tenantId = await writeTenantId(scope, brand.tenantId);
+
+    if (tenantId === null) {
+      return NextResponse.json(
+        { error: TENANT_ANCHOR_REQUIRED_MESSAGE },
+        { status: 409 },
+      );
+    }
+
     const existingModel = await prisma.model.findUnique({
       where: {
         tenantId_name_brandId: {

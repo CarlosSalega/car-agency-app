@@ -4,7 +4,7 @@ import { createUploadHandler } from "@/modules/image-uploads/next";
 
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import { getTenantScopeForUser, writeTenantId } from "@/lib/tenants/context";
 import { createAuthorizeDelete } from "@/lib/images/authorize-delete";
 import { imageProvider } from "@/lib/images/provider";
 
@@ -44,12 +44,29 @@ const authorizeDelete = createAuthorizeDelete({
     }),
 });
 
+const resolveActor = createBetterAuthActorResolver({
+  getSession: () => getSession(),
+});
+
 const { POST, DELETE } = createUploadHandler({
   provider: imageProvider,
 
   logger,
 
-  getActor: createBetterAuthActorResolver({ getSession: () => getSession() }),
+  /**
+   * Authentication, plus the one condition the module cannot know: an upload is
+   * `ImageUpload` data, and that row has a required `tenantId`. An account with
+   * no dealership (the window between sign-up, S4, and the wizard, T5) has no
+   * tenant to stamp it with, so it is refused here — before the file reaches the
+   * provider — with the module's 401 instead of storing an asset nobody owns.
+   */
+  getActor: async (request) => {
+    const actor = await resolveActor(request);
+
+    if (!actor) return null;
+
+    return (await getTenantScopeForUser(actor.id)) ? actor : null;
+  },
 
   validate: { maxBytes: 15 * 1024 * 1024, mimePrefixes: ["image/"] },
 
@@ -71,9 +88,21 @@ const { POST, DELETE } = createUploadHandler({
    * from throwing.
    */
   onUploaded: async ({ actor, result }) => {
-    // Transitional single-tenant resolution (T6 replaces it with the session's
-    // tenant).
-    const tenantId = await getActiveTenantId();
+    const scope = await getTenantScopeForUser(actor.id);
+    const tenantId = scope === null ? null : await writeTenantId(scope);
+
+    // `getActor` already refused a tenantless caller, so this cannot normally
+    // happen. If it does, the asset exists at the provider and the row must not
+    // be invented under some other dealership: it stays unrecorded and the
+    // orphan sweep is the surface that can reclaim it.
+    if (tenantId === null) {
+      logger.warn("Image uploaded with no tenant to stamp it against", {
+        key: result.key,
+        userId: actor.id,
+      });
+      return;
+    }
+
     await prisma.imageUpload.upsert({
       where: { key: result.key },
       create: { key: result.key, tenantId, userId: actor.id },

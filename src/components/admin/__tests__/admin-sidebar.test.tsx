@@ -24,10 +24,13 @@ const admin = {
   isActive: true,
 } as AuthUser;
 
-function renderSidebar(user: AuthUser = admin) {
+function renderSidebar(
+  user: AuthUser = admin,
+  dealership?: { name: string; slug: string } | null,
+) {
   return render(
     <SidebarProvider>
-      <AdminSidebar user={user} />
+      <AdminSidebar user={user} dealership={dealership} />
     </SidebarProvider>,
   );
 }
@@ -143,6 +146,34 @@ describe("AdminSidebar", () => {
     expect(screen.getByRole("link", { name: /panel/i })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /usuarios/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /configuración/i })).toBeNull();
+  });
+
+  it("keeps the dealership's public link in the panel (T6)", () => {
+    renderSidebar(
+      { ...admin, role: "OWNER" },
+      {
+        name: "Concesionaria del Sur",
+        slug: "concesionaria-del-sur",
+      },
+    );
+
+    // The link is the product's whole output, so it lives in the panel and not
+    // only on the once-per-signup screen. Both affordances are asserted: the
+    // anchor a visitor's URL opens and the button that copies it.
+    expect(
+      screen.getByRole("link", { name: "/concesionaria-del-sur" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /copiar/i })).toBeTruthy();
+    expect(screen.getByText("Concesionaria del Sur")).toBeTruthy();
+  });
+
+  it("shows no address block for platform staff", () => {
+    renderSidebar(admin);
+
+    // Platform staff have no dealership of their own; "tu página" would name a
+    // false one.
+    expect(screen.queryByText("Tu página")).toBeNull();
+    expect(screen.queryByRole("link", { name: /^\// })).toBeNull();
   });
 
   it("opens the user menu without throwing", async () => {

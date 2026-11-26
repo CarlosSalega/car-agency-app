@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { revalidateReviews } from "@/lib/cache";
 import { prisma } from "@/lib/db";
+import { resolveTenantScope, tenantWhere } from "@/lib/tenants/context";
 import { reviewUpdateSchema } from "@/lib/validations/review";
 
 /**
@@ -44,6 +45,12 @@ export async function PATCH(
       );
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
     const { id } = await params;
 
     let body: unknown;
@@ -70,7 +77,7 @@ export async function PATCH(
     // actually sent. `photoPath: null` is how a photo gets cleared.
     const review = await prisma.$transaction(async (tx) => {
       const existing = await tx.review.findUnique({
-        where: { id },
+        where: { id, ...tenantWhere(resolved.scope) },
         select: { id: true, tenantId: true },
       });
 
@@ -133,6 +140,12 @@ export async function DELETE(
       );
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
     const { id } = await params;
 
     // The existence check sits inside the transaction and *before* the delete, so
@@ -140,7 +153,7 @@ export async function DELETE(
     // made. The `Log` row would be the only evidence, and it would be false.
     const deleted = await prisma.$transaction(async (tx) => {
       const existing = await tx.review.findUnique({
-        where: { id },
+        where: { id, ...tenantWhere(resolved.scope) },
         select: { id: true, tenantId: true },
       });
 

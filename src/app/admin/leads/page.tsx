@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import type { LeadStatus } from "@generated/prisma/enums";
 
 import { LeadsTable } from "@/components/leads";
-import { requireAuthSession } from "@/lib/auth";
+import { requireTenantScope } from "@/lib/auth/tenant-scope";
 import { prisma } from "@/lib/db";
+import { tenantWhere } from "@/lib/tenants/context";
 import { leadStatusSchema } from "@/lib/validations/lead";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ interface AdminLeadsPageProps {
 export default async function AdminLeadsPage({
   searchParams,
 }: AdminLeadsPageProps) {
-  const session = await requireAuthSession();
+  const { session, scope } = await requireTenantScope();
 
   if (session.user.role !== "ADMIN") {
     redirect("/admin");
@@ -43,7 +44,10 @@ export default async function AdminLeadsPage({
     : "ALL";
 
   const leads = await prisma.lead.findMany({
-    where: status === "ALL" ? undefined : { status },
+    where: {
+      ...tenantWhere(scope),
+      ...(status === "ALL" ? {} : { status }),
+    },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,

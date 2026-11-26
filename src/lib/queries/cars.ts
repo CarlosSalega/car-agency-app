@@ -8,6 +8,7 @@ import type {
 import { prisma } from "@/lib/db";
 import { prismaSafe } from "@/lib/prisma-safe";
 import { stableStringify, CACHE_REVALIDATE, CACHE_TAGS } from "@/lib/cache";
+import { tenantWhere, type TenantScope } from "@/lib/tenants/context";
 
 export type CarListFilters = {
   brandId?: string;
@@ -225,9 +226,21 @@ export const adminCarsListArgs = {
   },
 } satisfies Prisma.CarDefaultArgs;
 
-export async function getAdminCarsList(skip: number, take: number) {
+/**
+ * The panel's listing, inside one dealership (T6).
+ *
+ * The scope is a parameter instead of a module-level read: these queries are
+ * called from server components that already resolved the caller, so the filter
+ * is one spread and there is no second place where "who is asking" is decided.
+ * Platform staff pass their platform scope and see every dealership, unchanged.
+ */
+export async function getAdminCarsList(
+  scope: TenantScope,
+  skip: number,
+  take: number,
+) {
   return prisma.car.findMany({
-    where: { deletedAt: null },
+    where: { ...tenantWhere(scope), deletedAt: null },
     orderBy: { createdAt: "desc" },
     skip,
     take,
@@ -235,9 +248,9 @@ export async function getAdminCarsList(skip: number, take: number) {
   });
 }
 
-export async function getAdminCarsCount() {
+export async function getAdminCarsCount(scope: TenantScope) {
   return prisma.car.count({
-    where: { deletedAt: null },
+    where: { ...tenantWhere(scope), deletedAt: null },
   });
 }
 
@@ -253,14 +266,26 @@ export const adminCarForEditArgs = {
   },
 } satisfies Prisma.CarDefaultArgs;
 
-export async function getAdminCarForEdit(id: string) {
-  return prisma.car.findUnique({
-    where: { id },
+/**
+ * One car for the edit form, scoped: another dealership's id is `null`, which
+ * the page turns into the same redirect a missing car gets.
+ */
+export async function getAdminCarForEdit(scope: TenantScope, id: string) {
+  return prisma.car.findFirst({
+    where: { id, ...tenantWhere(scope) },
     ...adminCarForEditArgs,
   });
 }
 
-export async function getAdminCarStats() {
+/**
+ * The dashboard's counters, inside one dealership.
+ *
+ * `Visit` carries a redundant `tenantId` (T1) exactly so traffic never has to be
+ * counted through the car, so the visit total is filtered by it too.
+ */
+export async function getAdminCarStats(scope: TenantScope) {
+  const inScope = tenantWhere(scope);
+
   const [
     totalCars,
     availableCars,
@@ -269,18 +294,20 @@ export async function getAdminCarStats() {
     soldCars,
     totalVisits,
   ] = await Promise.all([
-    prisma.car.count({ where: { deletedAt: null } }),
+    prisma.car.count({ where: { ...inScope, deletedAt: null } }),
     prisma.car.count({
-      where: { status: "AVAILABLE", deletedAt: null },
+      where: { ...inScope, status: "AVAILABLE", deletedAt: null },
     }),
     prisma.car.count({
-      where: { status: "BY_APPOINTMENT", deletedAt: null },
+      where: { ...inScope, status: "BY_APPOINTMENT", deletedAt: null },
     }),
     prisma.car.count({
-      where: { status: "RESERVED", deletedAt: null },
+      where: { ...inScope, status: "RESERVED", deletedAt: null },
     }),
-    prisma.car.count({ where: { status: "SOLD", deletedAt: null } }),
-    prisma.visit.count(),
+    prisma.car.count({
+      where: { ...inScope, status: "SOLD", deletedAt: null },
+    }),
+    prisma.visit.count({ where: inScope }),
   ]);
 
   return {

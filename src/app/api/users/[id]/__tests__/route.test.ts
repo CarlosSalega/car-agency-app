@@ -27,6 +27,14 @@ const state = vi.hoisted(() => {
   }));
   const logCreate = vi.fn(async () => ({}));
   const userFindFirst = vi.fn(async () => null);
+  // The PUT now reads the target row to scope the update to the caller's
+  // dealership (T6) and to file the audit entry under it.
+  const userFindUnique = vi.fn(
+    async (): Promise<{ id: string; tenantId: string | null } | null> => ({
+      id: "user-2",
+      tenantId: "tenant-1",
+    }),
+  );
 
   const tx = {
     user: { update: userUpdate },
@@ -35,7 +43,7 @@ const state = vi.hoisted(() => {
   };
 
   const prisma = {
-    user: { findFirst: userFindFirst },
+    user: { findFirst: userFindFirst, findUnique: userFindUnique },
     $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
     log: { create: logCreate },
     // The transitional single-tenant resolver reads this to stamp `tenantId`.
@@ -43,6 +51,7 @@ const state = vi.hoisted(() => {
   };
 
   return {
+    userFindUnique,
     sessionDeleteMany,
     accountUpdateMany,
     userUpdate,
@@ -81,6 +90,11 @@ function putRequest(id: string, body: Record<string, unknown>) {
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 
 beforeEach(() => {
+  state.userFindUnique.mockReset();
+  state.userFindUnique.mockImplementation(async () => ({
+    id: "user-2",
+    tenantId: "tenant-1",
+  }));
   state.sessionDeleteMany.mockClear();
   state.accountUpdateMany.mockClear();
   state.userUpdate.mockClear();

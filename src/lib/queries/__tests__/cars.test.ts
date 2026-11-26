@@ -212,6 +212,14 @@ describe("public car queries", () => {
 });
 
 describe("admin car queries", () => {
+  /**
+   * Two scopes, because the panel has two (T6): a dealership's staff see their
+   * own rows, platform staff see every dealership's. The filter is asserted, not
+   * assumed — an unscoped admin query is the defect this slice exists to close.
+   */
+  const dealership = { kind: "tenant", tenantId: "tenant-1" } as const;
+  const platform = { kind: "platform" } as const;
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -219,10 +227,10 @@ describe("admin car queries", () => {
   it("queries the admin car list with pagination and relations", async () => {
     carMocks.findMany.mockResolvedValue([]);
 
-    await getAdminCarsList(12, 12);
+    await getAdminCarsList(dealership, 12, 12);
 
     expect(carMocks.findMany).toHaveBeenCalledWith({
-      where: { deletedAt: null },
+      where: { tenantId: "tenant-1", deletedAt: null },
       include: {
         brand: true,
         model: true,
@@ -241,10 +249,20 @@ describe("admin car queries", () => {
     });
   });
 
+  it("applies no tenant filter for platform staff", async () => {
+    carMocks.findMany.mockResolvedValue([]);
+
+    await getAdminCarsList(platform, 0, 12);
+
+    expect(carMocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { deletedAt: null } }),
+    );
+  });
+
   it("does not request the full user record in the admin car list", async () => {
     carMocks.findMany.mockResolvedValue([]);
 
-    await getAdminCarsList(0, 12);
+    await getAdminCarsList(dealership, 0, 12);
 
     const request = lastCarFindManyArgs().include?.user;
     expect(request).toBeDefined();
@@ -258,7 +276,7 @@ describe("admin car queries", () => {
   it("projects no hashedPassword into the admin car list payload", async () => {
     carMocks.findMany.mockResolvedValue([]);
 
-    await getAdminCarsList(0, 12);
+    await getAdminCarsList(dealership, 0, 12);
 
     const request = lastCarFindManyArgs().include?.user as RelationRequest;
     const payload = projectRelation(storedUserRow, request);
@@ -272,24 +290,24 @@ describe("admin car queries", () => {
     expect(Object.keys(payload)).not.toContain("hashedPassword");
   });
 
-  it("counts non-deleted admin cars", async () => {
+  it("counts non-deleted admin cars inside the caller's dealership", async () => {
     carMocks.count.mockResolvedValue(7);
 
-    await expect(getAdminCarsCount()).resolves.toBe(7);
+    await expect(getAdminCarsCount(dealership)).resolves.toBe(7);
 
     expect(carMocks.count).toHaveBeenCalledWith({
-      where: { deletedAt: null },
+      where: { tenantId: "tenant-1", deletedAt: null },
     });
   });
 
-  it("queries a car for admin edit without filtering soft-deleted cars", async () => {
+  it("scopes the admin edit query to the caller's dealership", async () => {
     const car = { id: "car-1" };
-    carMocks.findUnique.mockResolvedValue(car);
+    carMocks.findFirst.mockResolvedValue(car);
 
-    await expect(getAdminCarForEdit("car-1")).resolves.toBe(car);
+    await expect(getAdminCarForEdit(dealership, "car-1")).resolves.toBe(car);
 
-    expect(carMocks.findUnique).toHaveBeenCalledWith({
-      where: { id: "car-1" },
+    expect(carMocks.findFirst).toHaveBeenCalledWith({
+      where: { id: "car-1", tenantId: "tenant-1" },
       include: {
         brand: true,
         model: true,
@@ -297,17 +315,26 @@ describe("admin car queries", () => {
     });
   });
 
+  it("lets platform staff open any dealership's car", async () => {
+    carMocks.findFirst.mockResolvedValue({ id: "car-1" });
+
+    await getAdminCarForEdit(platform, "car-1");
+
+    expect(carMocks.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "car-1" } }),
+    );
+  });
+
   it("does not include the seller relation in the admin edit query", async () => {
-    const car = { id: "car-1" };
-    carMocks.findUnique.mockResolvedValue(car);
+    carMocks.findFirst.mockResolvedValue({ id: "car-1" });
 
-    await getAdminCarForEdit("car-1");
+    await getAdminCarForEdit(dealership, "car-1");
 
-    const call = carMocks.findUnique.mock.calls.at(-1)?.[0] as
+    const call = carMocks.findFirst.mock.calls.at(-1)?.[0] as
       | { include?: Record<string, unknown> }
       | undefined;
     if (!call) {
-      throw new Error("prisma.car.findUnique was not called");
+      throw new Error("prisma.car.findFirst was not called");
     }
 
     expect(call.include).toBeDefined();
@@ -327,7 +354,7 @@ describe("admin car queries", () => {
       .mockResolvedValueOnce(8);
     visitMocks.count.mockResolvedValue(100);
 
-    await expect(getAdminCarStats()).resolves.toEqual({
+    await expect(getAdminCarStats(dealership)).resolves.toEqual({
       totalCars: 30,
       availableCars: 10,
       byAppointmentCars: 5,
@@ -336,29 +363,42 @@ describe("admin car queries", () => {
       totalVisits: 100,
     });
 
+    const inScope = { tenantId: "tenant-1" };
+
     expect(carMocks.count).toHaveBeenNthCalledWith(1, {
-      where: { deletedAt: null },
+      where: { ...inScope, deletedAt: null },
     });
     expect(carMocks.count).toHaveBeenNthCalledWith(2, {
-      where: { status: "AVAILABLE", deletedAt: null },
+      where: { ...inScope, status: "AVAILABLE", deletedAt: null },
     });
     expect(carMocks.count).toHaveBeenNthCalledWith(3, {
-      where: { status: "BY_APPOINTMENT", deletedAt: null },
+      where: { ...inScope, status: "BY_APPOINTMENT", deletedAt: null },
     });
     expect(carMocks.count).toHaveBeenNthCalledWith(4, {
-      where: { status: "RESERVED", deletedAt: null },
+      where: { ...inScope, status: "RESERVED", deletedAt: null },
     });
     expect(carMocks.count).toHaveBeenNthCalledWith(5, {
-      where: { status: "SOLD", deletedAt: null },
+      where: { ...inScope, status: "SOLD", deletedAt: null },
     });
-    expect(visitMocks.count).toHaveBeenCalledWith();
+    // `Visit` carries its own `tenantId` (T1), so traffic never has to be counted
+    // through the car.
+    expect(visitMocks.count).toHaveBeenCalledWith({ where: inScope });
+  });
+
+  it("counts every dealership's visits for platform staff", async () => {
+    carMocks.count.mockResolvedValue(0);
+    visitMocks.count.mockResolvedValue(0);
+
+    await getAdminCarStats(platform);
+
+    expect(visitMocks.count).toHaveBeenCalledWith({ where: {} });
   });
 
   it("performs no log query in the admin dashboard stats", async () => {
     carMocks.count.mockResolvedValue(0);
     visitMocks.count.mockResolvedValue(0);
 
-    await getAdminCarStats();
+    await getAdminCarStats(dealership);
 
     expect(logMocks.findMany).not.toHaveBeenCalled();
   });
@@ -367,7 +407,7 @@ describe("admin car queries", () => {
     carMocks.count.mockResolvedValue(0);
     visitMocks.count.mockResolvedValue(0);
 
-    const stats = await getAdminCarStats();
+    const stats = await getAdminCarStats(dealership);
 
     expect(Object.keys(stats)).not.toContain("recentLogs");
   });

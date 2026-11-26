@@ -105,8 +105,37 @@ describe("a tenant row, composed into a public site", () => {
     ).toEqual(productDefaults.theme);
   });
 
-  it("ships the product's asset paths until the wizard uploads the dealer's", () => {
+  it("ships the product's asset pack until the wizard uploads a logo", () => {
     expect(tenantSite(TENANT).assets).toEqual(productDefaults.assets);
+  });
+
+  it("renders the dealership's own logo once the row carries one (T6)", () => {
+    const site = tenantSite(
+      tenant({ logoPath: "tenant-1/logo/dealership-logo.png" }),
+    );
+
+    // Both halves of the lockup: the wordmark the header shows and the mark the
+    // collapsed rail would use. The dealership uploaded one image, not two.
+    expect(site.assets.wordmark.src).toBe("tenant-1/logo/dealership-logo.png");
+    expect(site.assets.mark.src).toBe("tenant-1/logo/dealership-logo.png");
+
+    // The declared box is the product's (a layout reservation only: both
+    // surfaces draw the logo with a fixed height and `w-auto`, so the aspect
+    // ratio comes from the bitmap). The rest of the pack is untouched.
+    expect(site.assets.wordmark.width).toBe(
+      productDefaults.assets.wordmark.width,
+    );
+    expect(site.assets.wordmark.height).toBe(
+      productDefaults.assets.wordmark.height,
+    );
+    expect(site.assets.hero).toEqual(productDefaults.assets.hero);
+    expect(site.assets.preview).toEqual(productDefaults.assets.preview);
+  });
+
+  it("treats a blank logo column as absent", () => {
+    expect(tenantSite(tenant({ logoPath: "   " })).assets).toEqual(
+      productDefaults.assets,
+    );
   });
 
   it("never borrows another dealership's number when the row has none", () => {

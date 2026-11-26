@@ -1,7 +1,6 @@
 import "dotenv/config";
 import { generateSlugBase } from "@/lib/cars/slug";
 import { prisma } from "@/lib/db";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 import { seedData } from "@/site/seed";
 import {
   buildDeterministicPublicId,

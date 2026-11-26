@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getSession } from "@/lib/auth";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import { resolveTenantScope, writeTenantId } from "@/lib/tenants/context";
 import {
   clearChannelAccounts,
   saveTokens,
@@ -134,6 +134,21 @@ export async function GET(request: Request) {
     return back(request, "key_ring_error");
   }
 
+  const resolved = await resolveTenantScope(session.user);
+
+  if (!resolved.ok) {
+    return back(request, "forbidden");
+  }
+
+  // The account belongs to one dealership's inventory feed. Platform staff have
+  // no home dealership, so the link is filed under the one the request can be
+  // anchored to; with several and none named, nothing is linked.
+  const tenantId = await writeTenantId(resolved.scope);
+
+  if (tenantId === null) {
+    return back(request, "tenant_required");
+  }
+
   await clearChannelAccounts("MERCADOLIBRE");
 
   try {
@@ -145,9 +160,7 @@ export async function GET(request: Request) {
       accessToken: exchanged.tokens.accessToken,
       refreshToken: exchanged.tokens.refreshToken,
       expiresAt: exchanged.tokens.expiresAt,
-      // Transitional single-tenant resolution (T6 replaces it with the
-      // session's tenant).
-      tenantId: await getActiveTenantId(),
+      tenantId,
     });
   } catch (error) {
     // `loadKeyRing` is read again inside `saveTokens`, so the same failure is

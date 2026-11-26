@@ -3,7 +3,11 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { revalidateReviews } from "@/lib/cache";
 import { prisma } from "@/lib/db";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  writeTenantId,
+  TENANT_ANCHOR_REQUIRED_MESSAGE,
+} from "@/lib/tenants/context";
 import { reviewCreateSchema } from "@/lib/validations/review";
 
 /**
@@ -64,9 +68,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Transitional single-tenant resolution (T6 replaces it with the session's
-    // tenant).
-    const tenantId = await getActiveTenantId();
+    // A review is a public claim about one dealership, so it is written into a
+    // dealership: the caller's, or — for platform staff — the one the request
+    // names, which today is the platform's only dealership.
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const tenantId = await writeTenantId(resolved.scope);
+
+    if (tenantId === null) {
+      return NextResponse.json(
+        { error: TENANT_ANCHOR_REQUIRED_MESSAGE },
+        { status: 409 },
+      );
+    }
+
     const review = await prisma.$transaction(async (tx) => {
       const created = await tx.review.create({
         data: {

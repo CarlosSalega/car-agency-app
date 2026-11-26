@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/db";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import { getPublicTenantBySlug } from "@/lib/tenants/public-tenant";
 import { notifyNewLead } from "@/lib/leads/notify";
 import { clientKeyFrom, createRateLimiter } from "@/lib/rate-limit";
 import { LEAD_HONEYPOT_FIELD, leadSubmitSchema } from "@/lib/validations/lead";
@@ -23,6 +23,50 @@ import { LEAD_HONEYPOT_FIELD, leadSubmitSchema } from "@/lib/validations/lead";
 const leadLimiter = createRateLimiter({ limit: 5, windowMs: 10 * 60_000 });
 
 const MAX_SOURCE_LENGTH = 300;
+
+/**
+ * The dealership whose page produced this inquiry.
+ *
+ * There is no session here — the visitor is anonymous — so the tenant has to come
+ * from the request itself: the payload's `tenantSlug` when the page sends one,
+ * and otherwise the first segment of the `Referer`, which is the dealership's own
+ * URL (`/{slug}/autos/...`). `getPublicTenantBySlug` only answers for an ACTIVE
+ * tenant, and `null` means "we cannot tell", which the caller answers with a 400
+ * rather than filing the lead under a dealership the person never visited.
+ *
+ * Resolving it here (and not in the page) is what keeps `Lead.tenantId` honest:
+ * the browser cannot name a dealership the form is not on.
+ */
+async function tenantIdFrom(
+  request: NextRequest,
+  body: unknown,
+): Promise<string | null> {
+  const claimed =
+    typeof body === "object" && body !== null
+      ? (body as Record<string, unknown>).tenantSlug
+      : undefined;
+
+  if (typeof claimed === "string" && claimed.trim() !== "") {
+    const tenant = await getPublicTenantBySlug(claimed);
+
+    if (tenant) return tenant.id;
+  }
+
+  const referer = request.headers.get("referer");
+  if (!referer) return null;
+
+  try {
+    const segment = new URL(referer).pathname.split("/").filter(Boolean)[0];
+
+    if (!segment) return null;
+
+    const tenant = await getPublicTenantBySlug(segment);
+
+    return tenant?.id ?? null;
+  } catch {
+    return null;
+  }
+}
 
 function sourceFrom(request: NextRequest): string | undefined {
   const referer = request.headers.get("referer");
@@ -88,9 +132,17 @@ export async function POST(request: NextRequest) {
   const { name, phone, email, message, carSlug, attribution } = parsed.data;
 
   try {
-    // Transitional single-tenant resolution (T2 will take it from the page's
-    // URL segment, which is where a public visitor's tenant actually lives).
-    const tenantId = await getActiveTenantId();
+    // The dealership the visitor was reading when they submitted. `null` means
+    // the request does not say which one, and filing it anywhere would put one
+    // dealership's inquiry in another's panel.
+    const tenantId = await tenantIdFrom(request, body);
+
+    if (tenantId === null) {
+      return NextResponse.json(
+        { error: "No pudimos identificar la concesionaria" },
+        { status: 400 },
+      );
+    }
     // The slug comes from the page the visitor was on. Resolving it here is what
     // attaches the car and, through it, the seller who should answer: the client
     // never claims either.

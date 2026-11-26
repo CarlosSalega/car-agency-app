@@ -43,11 +43,11 @@ export default async function AdminLayout({
 
   /**
    * A self-serve sign-up (S4) creates an owner **before** the dealership exists,
-   * so the first request to `/admin` can belong to an account with no tenant.
-   * The panel is tenant-scoped (T6) and, until it is, its queries read every
-   * dealership's rows — a tenantless owner must not be shown them, and must not
-   * create cars stamped with the transitional resolver's tenant. The wizard is
-   * the one screen that account can finish.
+   * so the first request to `/admin` can belong to an account with no tenant. The
+   * panel is tenant-scoped (T6): every page queries with `requireTenantScope`,
+   * which answers a tenantless account with this same redirect, and this gate is
+   * what stops the shell from rendering for an account that has no dealership to
+   * show. The wizard is the one screen that account can finish.
    *
    * The decision is `onboardingGate`'s, the same one `/onboarding` asks, so the
    * two screens can never disagree about who belongs where (a disagreement would
@@ -66,7 +66,7 @@ export default async function AdminLayout({
   }
 
   return (
-    <AdminShell user={session.user}>
+    <AdminShell user={session.user} dealership={dealership}>
       <Suspense fallback={<AdminLoadingFallback />}>{children}</Suspense>
     </AdminShell>
   );

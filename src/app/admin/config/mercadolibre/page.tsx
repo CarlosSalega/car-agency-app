@@ -70,6 +70,12 @@ const STATUS_MESSAGES: Record<
     text: "Solo un administrador puede vincular la cuenta.",
   },
   bad_origin: { tone: "error", text: "La solicitud no vino de este sitio." },
+  // Platform staff linking an account while the platform serves more than one
+  // dealership and nothing names which one (see `writeTenantId`).
+  tenant_required: {
+    tone: "error",
+    text: "Elegí la concesionaria antes de vincular la cuenta.",
+  },
 };
 
 const TONE_CLASSES = {
