@@ -38,6 +38,8 @@ const state = vi.hoisted(() => {
     user: { findFirst: userFindFirst },
     $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
     log: { create: logCreate },
+    // The transitional single-tenant resolver reads this to stamp `tenantId`.
+    tenant: { findMany: vi.fn(async () => [{ id: "tenant-1" }]) },
   };
 
   return {

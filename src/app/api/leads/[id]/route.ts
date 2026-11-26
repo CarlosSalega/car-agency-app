@@ -65,10 +65,11 @@ export async function PATCH(
     const lead = await prisma.$transaction(async (tx) => {
       const existing = await tx.lead.findUnique({
         where: { id },
-        select: { id: true },
+        select: { id: true, tenantId: true },
       });
 
       if (!existing) return null;
+      const leadTenantId = existing.tenantId;
 
       const updated = await tx.lead.update({
         where: { id },
@@ -84,6 +85,8 @@ export async function PATCH(
           action: "UPDATE",
           entity: "Lead",
           entityId: updated.id,
+          // The lead belongs to a tenant; the audit entry follows it.
+          tenantId: leadTenantId,
           userId: session.user.id,
         },
       });

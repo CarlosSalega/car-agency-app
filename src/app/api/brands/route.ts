@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { revalidateBrands } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 export async function GET() {
   try {
     const brands = await prisma.brand.findMany({
@@ -36,8 +37,11 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+    // Transitional single-tenant resolution (T6 replaces it with the session's
+    // tenant).
+    const tenantId = await getActiveTenantId();
     const existingBrand = await prisma.brand.findUnique({
-      where: { name: data.name.trim() },
+      where: { tenantId_name: { tenantId, name: data.name.trim() } },
     });
     if (existingBrand) {
       return NextResponse.json(
@@ -48,6 +52,7 @@ export async function POST(request: NextRequest) {
     const brand = await prisma.brand.create({
       data: {
         name: data.name.trim(),
+        tenantId,
         createdById: session.user.id,
       },
       include: {
@@ -61,6 +66,7 @@ export async function POST(request: NextRequest) {
         action: "CREATE",
         entity: "Brand",
         entityId: brand.id,
+        tenantId,
         userId: session.user.id,
       },
     });

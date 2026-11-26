@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSession } from "@/lib/auth";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 import { revalidateCars } from "@/lib/cache";
 import {
   IMPORT_COLUMNS,
@@ -123,7 +124,10 @@ async function importImage(url: string): Promise<string | null> {
   }
 }
 
-async function createCar(row: NormalizedCar): Promise<string> {
+async function createCar(
+  row: NormalizedCar,
+  tenantId: string,
+): Promise<string> {
   const slug = await generateUniqueSlug(
     generateSlugBase(
       row.brandName,
@@ -132,12 +136,14 @@ async function createCar(row: NormalizedCar): Promise<string> {
       row.year,
       row.kilometers,
     ),
+    tenantId,
   );
 
   const car = await prisma.car.create({
     data: {
       title: row.title,
       slug,
+      tenantId,
       brandId: row.brandId,
       modelId: row.modelId,
       year: row.year,
@@ -199,6 +205,10 @@ export async function POST(request: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
+
+  // Transitional single-tenant resolution (T6 replaces it with the session's
+  // tenant).
+  const tenantId = await getActiveTenantId();
 
   let formData: FormData;
   try {
@@ -303,7 +313,7 @@ export async function POST(request: NextRequest) {
         if (key) keys.push(key);
       }
 
-      const id = await createCar(row.car);
+      const id = await createCar(row.car, tenantId);
 
       if (keys.length > 0) {
         await prisma.car.update({ where: { id }, data: { images: keys } });
@@ -315,6 +325,7 @@ export async function POST(request: NextRequest) {
           entity: "Car",
           entityId: id,
           metadata: JSON.stringify({ via: "import", line: row.line }),
+          tenantId,
           userId: session.user.id,
         },
       });

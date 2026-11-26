@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getSession } from "@/lib/auth";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 import {
   clearChannelAccounts,
   saveTokens,
@@ -144,6 +145,9 @@ export async function GET(request: Request) {
       accessToken: exchanged.tokens.accessToken,
       refreshToken: exchanged.tokens.refreshToken,
       expiresAt: exchanged.tokens.expiresAt,
+      // Transitional single-tenant resolution (T6 replaces it with the
+      // session's tenant).
+      tenantId: await getActiveTenantId(),
     });
   } catch (error) {
     // `loadKeyRing` is read again inside `saveTokens`, so the same failure is

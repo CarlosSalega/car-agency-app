@@ -146,6 +146,7 @@ export default async function CarDetailPage({
     .create({
       data: {
         carId: car.id,
+        tenantId: car.tenantId,
       },
     })
     .catch(() => {});

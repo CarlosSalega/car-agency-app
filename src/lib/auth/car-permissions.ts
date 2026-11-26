@@ -14,7 +14,7 @@
 
 export type CarManager = {
   id: string;
-  role: "ADMIN" | "COLLABORATOR";
+  role: "ADMIN" | "COLLABORATOR" | "OWNER";
 };
 
 export function canManageCar(

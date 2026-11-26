@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 
 export async function PUT(
   request: NextRequest,
@@ -97,6 +98,9 @@ export async function PUT(
         action: "UPDATE",
         entity: "LinkTreeLink",
         entityId: link.id,
+        // Transitional single-tenant resolution (T6 replaces it with the
+        // session's tenant).
+        tenantId: await getActiveTenantId(),
         userId: session.user.id,
       },
     });
@@ -142,6 +146,7 @@ export async function DELETE(
         action: "DELETE",
         entity: "LinkTreeLink",
         entityId: existing.id,
+        tenantId: await getActiveTenantId(),
         userId: session.user.id,
       },
     });

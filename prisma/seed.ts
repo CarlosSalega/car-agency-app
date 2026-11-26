@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { generateSlugBase } from "@/lib/cars/slug";
 import { prisma } from "@/lib/db";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 import { seedData } from "@/site/seed";
 import {
   buildDeterministicPublicId,
@@ -28,6 +29,7 @@ import {
   createCar,
   createLeads,
   createLinkTreeLinks,
+  ensureSeedTenant,
   createSeller,
   createUser,
   resetDatabase,
@@ -75,17 +77,21 @@ async function main(): Promise<void> {
     await prisma.$connect();
     await resetDatabase(prisma);
 
+    // The tenant is the seed's first row: everything below hangs from it.
+    const tenantId = await ensureSeedTenant(prisma);
+
     const admin = await createUser(prisma, users[0]);
-    await createLinkTreeLinks(prisma, linkTree);
+    await createLinkTreeLinks(prisma, linkTree, tenantId);
     const sellerIds = new Map<string, string>();
     for (const seller of sellers) {
-      const created = await createSeller(prisma, seller, admin.id);
+      const created = await createSeller(prisma, seller, admin.id, tenantId);
       sellerIds.set(seller.key, created.id);
     }
 
     const { brandMap, modelMap } = await createBrandsAndModels(
       prisma,
       admin.id,
+      tenantId,
     );
     const localFiles = indexLocalImages(imagesDir);
     const partition = partitionImageAssets(imageManifest, localFiles);
@@ -189,6 +195,7 @@ async function main(): Promise<void> {
           car.year,
           car.kilometers,
         ),
+        tenantId,
       );
       summary.carsCreated += 1;
     }
@@ -209,7 +216,7 @@ async function main(): Promise<void> {
         ),
       })),
     });
-    await createLeads(prisma, demoLeads);
+    await createLeads(prisma, tenantId, demoLeads);
     summary.leadsCreated = demoLeads.length;
 
     // No reviews are seeded: a testimonial is a customer's words, so it belongs
@@ -227,6 +234,7 @@ async function main(): Promise<void> {
           brandsCreated: summary.brandsCreated,
           modelsCreated: summary.modelsCreated,
         }),
+        tenantId,
         userId: admin.id,
       },
     });

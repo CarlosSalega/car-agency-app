@@ -45,6 +45,8 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     user: { findUnique: state.findUnique },
     log: { create: state.logCreate },
+    // The transitional single-tenant resolver reads this to stamp `tenantId`.
+    tenant: { findMany: vi.fn(async () => [{ id: "tenant-1" }]) },
   },
 }));
 

@@ -4,6 +4,7 @@ import { createUploadHandler } from "@/modules/image-uploads/next";
 
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 import { createAuthorizeDelete } from "@/lib/images/authorize-delete";
 import { imageProvider } from "@/lib/images/provider";
 
@@ -70,9 +71,12 @@ const { POST, DELETE } = createUploadHandler({
    * from throwing.
    */
   onUploaded: async ({ actor, result }) => {
+    // Transitional single-tenant resolution (T6 replaces it with the session's
+    // tenant).
+    const tenantId = await getActiveTenantId();
     await prisma.imageUpload.upsert({
       where: { key: result.key },
-      create: { key: result.key, userId: actor.id },
+      create: { key: result.key, tenantId, userId: actor.id },
       update: { userId: actor.id },
     });
   },

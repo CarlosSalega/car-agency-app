@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { revalidateBrands, revalidateModels } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 
 export async function PUT(
   request: NextRequest,
@@ -42,9 +43,13 @@ export async function PUT(
       );
     }
 
+    // Transitional single-tenant resolution (T6 replaces it with the session's
+    // tenant).
+    const tenantId = await getActiveTenantId();
     const existingModel = await prisma.model.findUnique({
       where: {
-        name_brandId: {
+        tenantId_name_brandId: {
+          tenantId,
           name: data.name.trim(),
           brandId: data.brandId,
         },
@@ -72,6 +77,7 @@ export async function PUT(
         action: "UPDATE",
         entity: "Model",
         entityId: model.id,
+        tenantId,
         userId: session.user.id,
       },
     });
@@ -126,6 +132,8 @@ export async function DELETE(
       );
     }
 
+    const tenantId = await getActiveTenantId();
+
     await prisma.model.delete({
       where: { id },
     });
@@ -135,6 +143,7 @@ export async function DELETE(
         action: "DELETE",
         entity: "Model",
         entityId: id,
+        tenantId,
         userId: session.user.id,
       },
     });

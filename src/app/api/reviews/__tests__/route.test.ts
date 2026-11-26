@@ -26,6 +26,8 @@ const state = vi.hoisted(() => {
 
   const prisma = {
     $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
+    // The transitional single-tenant resolver reads this to stamp `tenantId`.
+    tenant: { findMany: vi.fn(async () => [{ id: "tenant-1" }]) },
   };
 
   return {

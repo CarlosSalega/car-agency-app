@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 
 export async function GET() {
   try {
@@ -70,8 +71,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Transitional single-tenant resolution (T6 replaces it with the session's
+    // tenant).
+    const tenantId = await getActiveTenantId();
     const link = await prisma.linkTreeLink.create({
       data: {
+        tenantId,
         category,
         label,
         href,
@@ -86,6 +91,7 @@ export async function POST(request: NextRequest) {
         action: "CREATE",
         entity: "LinkTreeLink",
         entityId: link.id,
+        tenantId,
         userId: session.user.id,
       },
     });

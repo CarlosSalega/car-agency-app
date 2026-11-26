@@ -25,7 +25,7 @@ const SITE_LINKS = [
 export interface FooterSession {
   name: string | null;
   email: string;
-  role: "ADMIN" | "COLLABORATOR";
+  role: "ADMIN" | "COLLABORATOR" | "OWNER";
 }
 
 /**

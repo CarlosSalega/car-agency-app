@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { revalidateSellers } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 
 export async function PUT(
   request: NextRequest,
@@ -50,7 +51,12 @@ export async function PUT(
       );
     }
 
-    const existingPhone = await prisma.seller.findUnique({ where: { phone } });
+    // Transitional single-tenant resolution (T6 replaces it with the session's
+    // tenant).
+    const tenantId = await getActiveTenantId();
+    const existingPhone = await prisma.seller.findUnique({
+      where: { tenantId_phone: { tenantId, phone } },
+    });
     if (existingPhone && existingPhone.id !== id) {
       return NextResponse.json(
         { error: "Ya existe un vendedor con este teléfono" },
@@ -60,7 +66,7 @@ export async function PUT(
 
     if (email) {
       const existingEmail = await prisma.seller.findUnique({
-        where: { email },
+        where: { tenantId_email: { tenantId, email } },
       });
       if (existingEmail && existingEmail.id !== id) {
         return NextResponse.json(
@@ -85,6 +91,7 @@ export async function PUT(
         action: "UPDATE",
         entity: "Seller",
         entityId: seller.id,
+        tenantId,
         userId: session.user.id,
       },
     });
@@ -134,6 +141,8 @@ export async function DELETE(
       );
     }
 
+    const tenantId = await getActiveTenantId();
+
     await prisma.seller.delete({ where: { id } });
 
     await prisma.log.create({
@@ -141,6 +150,7 @@ export async function DELETE(
         action: "DELETE",
         entity: "Seller",
         entityId: id,
+        tenantId,
         userId: session.user.id,
       },
     });
