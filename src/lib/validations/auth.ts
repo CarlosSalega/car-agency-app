@@ -18,6 +18,44 @@ export const loginSchema = z
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
+/**
+ * The self-serve sign-up payload.
+ *
+ * Four fields, and only four. The role, `isActive` and the tenant are decided
+ * server-side (`src/lib/auth/server.ts`), so `.strict()` here turns a padded
+ * payload into a validation error rather than something that silently travels
+ * to the endpoint and gets dropped there.
+ *
+ * The 8-character minimum mirrors `emailAndPassword.minPasswordLength`, the
+ * same number `resetPasswordSchema` uses: a sign-up must not accept a password
+ * the login screen would then refuse.
+ */
+export const signupSchema = z
+  .object({
+    name: z.string().trim().min(1, "El nombre es requerido"),
+
+    email: z
+      .string()
+      .trim()
+      .min(1, "El email es requerido")
+      .email("Por favor ingresa un email válido")
+      .toLowerCase(),
+
+    password: z
+      .string()
+      .trim()
+      .min(8, "La contraseña debe tener al menos 8 caracteres"),
+
+    confirmPassword: z.string().trim(),
+  })
+  .strict()
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Las contraseñas no coinciden",
+    path: ["confirmPassword"],
+  });
+
+export type SignupInput = z.infer<typeof signupSchema>;
+
 export const forgotPasswordSchema = z
   .object({
     email: z
