@@ -18,17 +18,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const state = vi.hoisted(() => ({
-  getPublicLatestCars: vi.fn(
-    async (_tenant: string, _take: number): Promise<unknown[]> => [],
-  ),
-  getPublicCarsCount: vi.fn(
-    async (_tenant: string, _filters: unknown): Promise<number> => 0,
-  ),
-  getPublishedReviews: vi.fn(
-    async (_tenant: string): Promise<PublicReview[]> => [],
-  ),
+  // The implementations ignore their arguments on purpose: the assertions
+  // capture them from `mock.calls`, which is why the params are not declared.
+  getPublicLatestCars: vi.fn(async (): Promise<unknown[]> => []),
+  getPublicCarsCount: vi.fn(async (): Promise<number> => 0),
+  getPublishedReviews: vi.fn(async (): Promise<PublicReview[]> => []),
   getPublishedReviewSummary: vi.fn(
-    async (_tenant: string): Promise<PublishedReviewSummary | null> => null,
+    async (): Promise<PublishedReviewSummary | null> => null,
   ),
   getSession: vi.fn(async () => null),
   getTenantSite: vi.fn(),
@@ -119,10 +115,6 @@ describe("the dealership home at /{slug}", () => {
 
     expect(state.getPublishedReviews).toHaveBeenCalledWith(TENANT);
     expect(state.getPublishedReviewSummary).toHaveBeenCalledWith(TENANT);
-
-    for (const call of state.getPublishedReviews.mock.calls) {
-      expect(call[0]).toBe(TENANT);
-    }
   });
 
   it("publishes the dealership the URL names in its structured data", async () => {

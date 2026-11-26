@@ -44,6 +44,40 @@ test users, and its payload decides the order of what follows.
   3.1.9), #40 (next 16.3.6 → 16.4.5 — the minor jump of Next, the riskiest of
   the three).
 
+## SaaS pivot follow-ups (`feat/saas-multitenant` — odd/tasks/saas-multitenant.md)
+
+The multi-tenant pivot shipped T1–T8; these are the debts it recorded, none of
+them blocking the end-to-end flow with one tenant:
+
+- **MercadoLibre channel accounts still cross tenants.**
+  `src/lib/integrations/channel-accounts.ts` (`clearChannelAccounts`,
+  `readConnectedAccount`) is not tenant-filtered — relinking or reading a
+  channel account reaches every dealership's credentials. Needs the
+  integration's own slice.
+- **Tenant-aware public error surfaces.** A `/[tenant]/**` error boundary gets
+  no params, so it renders the product's neutral chrome; showing the failed
+  dealership's identity would need the slug via a client context from
+  `[tenant]/layout.tsx`.
+- **ADMIN dealership switcher.** Platform writes anchor to the row the request
+  names, else the platform's only dealership, else 409; a switcher removes that
+  last clause.
+- **Platform uploads with 2+ dealerships** return success but write no
+  `ImageUpload` row (the anchor rule has no parent row to name).
+- **Deprecate `sync:deployment` and the `SITE_SLUG` build-time identity** once
+  tenants are the only source: the command and the registry served the
+  one-deployment-per-client model the pivot replaced.
+- **Subdomain sites** (recorded decision, not built): same-domain `/{slug}`
+  ships; `slug.domain` is the next step, and it wants wildcard DNS plus a
+  host-based resolver next to the path one.
+- **Differential checks** the pivot touched: `next.config.mjs` redirects, the
+  admin export/import flows, and the root loading/404 chrome moved from client
+  identity to product-neutral — worth one pass against the pre-pivot code on
+  the next publish.
+- **First real signup + wizard end-to-end** against the dev database (the
+  flows are tested with mocks; one live run is still owed).
+
+## Notes
+
 ## Notes
 
 - Publishing is never retried: MercadoLibre has no idempotency key, and a
