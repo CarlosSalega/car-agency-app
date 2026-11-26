@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_LINKTREE_LINKS } from "../contact";
+import { defaultLinkTreeLinks } from "../contact";
 import { activeSite } from "@/site/active";
 
 /**
@@ -14,11 +14,18 @@ import { activeSite } from "@/site/active";
  * spaces (`facebook.com/people/<brand name>/…`, `@<brand name>automotores`) and
  * were never valid URIs.
  *
- * `DEFAULT_LINKTREE_LINKS` is only used when the `linkTreeLink` table is empty,
+ * The default links are only used when the `linkTreeLink` table is empty,
  * which is exactly why a broken entry there can go unnoticed: nothing renders
  * it in a seeded environment. Data does not fail to compile, so it needs a test.
  */
 const RAW_SPACE = " ";
+
+/**
+ * The defaults are built from a site since S3/S7 (the phone, the WhatsApp link
+ * and the map belong to a dealership, not to the build), so the guard reads them
+ * through the same entry point the panel does. The assertions are unchanged.
+ */
+const DEFAULT_LINKTREE_LINKS = defaultLinkTreeLinks(activeSite);
 
 describe("public link data integrity", () => {
   it("has no href containing a raw space", () => {

@@ -45,13 +45,22 @@ interface CatalogFilterBarProps {
   params: Record<string, string | undefined>;
   brands: Brand[];
   total: number;
+  /**
+   * The dealership's URL prefix (`/slug`). `src/lib/catalog/filter-url.ts` builds
+   * every filter link against `/catalogo`, which is the right path *inside* a
+   * dealership's site; the tenant segment is added here, where the page that
+   * knows which dealership is being read hands it down.
+   */
+  basePath: string;
 }
 
 export function CatalogFilterBar({
   params: raw,
   brands,
   total,
+  basePath,
 }: CatalogFilterBarProps) {
+  const inTenant = (href: string) => `${basePath}${href}`;
   const params = new URLSearchParams(
     Object.entries(raw).filter(([, value]) => value !== undefined) as [
       string,
@@ -84,6 +93,7 @@ export function CatalogFilterBar({
                 value=""
                 active={!active}
                 params={params}
+                basePath={basePath}
               />
               {CAR_TYPE_OPTIONS.map((option) => (
                 <FilterChip
@@ -93,6 +103,7 @@ export function CatalogFilterBar({
                   value={option.value}
                   active={active === option.value}
                   params={params}
+                  basePath={basePath}
                 />
               ))}
             </FilterGroup>
@@ -104,6 +115,7 @@ export function CatalogFilterBar({
                 value=""
                 active={!fuel}
                 params={params}
+                basePath={basePath}
               />
               {FUEL_TYPE_OPTIONS.map((option) => (
                 <FilterChip
@@ -113,6 +125,7 @@ export function CatalogFilterBar({
                   value={option.value}
                   active={fuel === option.value}
                   params={params}
+                  basePath={basePath}
                 />
               ))}
             </FilterGroup>
@@ -124,6 +137,7 @@ export function CatalogFilterBar({
                 value=""
                 active={!transmission}
                 params={params}
+                basePath={basePath}
               />
               {TRANSMISSION_OPTIONS.map((option) => (
                 <FilterChip
@@ -133,6 +147,7 @@ export function CatalogFilterBar({
                   value={option.value}
                   active={transmission === option.value}
                   params={params}
+                  basePath={basePath}
                 />
               ))}
             </FilterGroup>
@@ -152,7 +167,7 @@ export function CatalogFilterBar({
               panelClassName="border-line-strong bg-card absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-72 overflow-y-auto border md:inset-x-auto md:right-0 md:w-56"
             >
               <Link
-                href={toggleFacet(params, "brand", "")}
+                href={inTenant(toggleFacet(params, "brand", ""))}
                 className="text-subtle-foreground hover:bg-accent hover:text-foreground border-border block border-b px-3 py-2 font-mono text-[11px] tracking-[0.04em] last:border-b-0"
               >
                 Todas las marcas
@@ -160,7 +175,7 @@ export function CatalogFilterBar({
               {brands.map((item) => (
                 <Link
                   key={item.id}
-                  href={toggleFacet(params, "brand", item.id)}
+                  href={inTenant(toggleFacet(params, "brand", item.id))}
                   aria-current={brand === item.id ? "true" : undefined}
                   className={`hover:bg-accent hover:text-foreground border-border block border-b px-3 py-2 font-mono text-[11px] tracking-[0.04em] last:border-b-0 ${
                     brand === item.id ? "text-brand" : "text-subtle-foreground"
@@ -185,7 +200,7 @@ export function CatalogFilterBar({
               panelClassName="border-line-strong bg-card absolute inset-x-0 top-[calc(100%+6px)] z-30 border p-4 md:inset-x-auto md:right-0 md:w-80"
             >
               <form
-                action="/catalogo"
+                action={inTenant("/catalogo")}
                 method="get"
                 className="grid gap-3 sm:grid-cols-2"
               >
@@ -253,7 +268,7 @@ export function CatalogFilterBar({
 
                 <div className="border-border col-span-2 mt-1 flex items-center justify-between gap-3 border-t pt-3">
                   <Link
-                    href={clearFilters(params)}
+                    href={inTenant(clearFilters(params))}
                     className="text-muted-foreground hover:text-foreground font-mono text-[10px] tracking-[0.14em] uppercase"
                   >
                     Limpiar
@@ -270,7 +285,7 @@ export function CatalogFilterBar({
 
             {applied.length > 0 ? (
               <Link
-                href={clearFilters(params)}
+                href={inTenant(clearFilters(params))}
                 className="text-brand font-mono text-[10px] tracking-[0.16em] uppercase hover:underline"
               >
                 Limpiar
@@ -291,6 +306,7 @@ export function CatalogFilterBar({
                 value=""
                 active={!model}
                 params={params}
+                basePath={basePath}
               />
               {currentBrand.models.map((item) => (
                 <FilterChip
@@ -300,6 +316,7 @@ export function CatalogFilterBar({
                   value={item.id}
                   active={model === item.id}
                   params={params}
+                  basePath={basePath}
                 />
               ))}
             </FilterGroup>
@@ -317,7 +334,7 @@ export function CatalogFilterBar({
             {applied.map((filter) => (
               <Link
                 key={`${filter.key}-${filter.value}`}
-                href={filter.href}
+                href={inTenant(filter.href)}
                 className="border-line-strong bg-card text-subtle-foreground hover:text-foreground flex items-center gap-2 border px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] uppercase transition-colors"
               >
                 {filter.label}
@@ -361,7 +378,7 @@ export function CatalogFilterBar({
             {SORT_OPTIONS.map((option) => (
               <Link
                 key={option.value || "recent"}
-                href={withParam(params, "sort", option.value)}
+                href={inTenant(withParam(params, "sort", option.value))}
                 aria-current={
                   (sort || "") === option.value ? "true" : undefined
                 }

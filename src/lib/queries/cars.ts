@@ -118,13 +118,25 @@ export async function getPublicCarsCount(filters: CarListFilters) {
   )(filters);
 }
 
-export async function getPublicCarBySlug(slug: string) {
+/**
+ * One published car, optionally scoped to one dealership.
+ *
+ * The scope matters since the public URLs became tenant-scoped (S3):
+ * `Car.slug` is unique per tenant, so `/{slug}/autos/{car}` without the tenant
+ * in the `where` could serve a different dealership's unit under the same path.
+ * The parameter stays optional because the admin queries it by slug alone until
+ * T6 gives the panel a session-scoped tenant.
+ */
+export async function getPublicCarBySlug(slug: string, tenantSlug?: string) {
+  const tenantKey = tenantSlug ?? "";
+
   return unstable_cache(
-    async (s: string) =>
+    async (s: string, tenant: string) =>
       prismaSafe(() =>
         prisma.car.findFirst({
           where: {
             slug: s,
+            ...(tenant ? { tenant: { slug: tenant } } : {}),
             status: { in: ["AVAILABLE", "BY_APPOINTMENT"] },
             deletedAt: null,
           },
@@ -135,11 +147,20 @@ export async function getPublicCarBySlug(slug: string) {
           },
         }),
       ),
-    [CACHE_TAGS.CARS, "car-by-slug", slug],
+    // The tenant belongs in the key: without it the second dealership would read
+    // the first one's cached car.
+    [CACHE_TAGS.CARS, "car-by-slug", tenantKey, slug],
     { tags: [CACHE_TAGS.CARS], revalidate: CACHE_REVALIDATE.CAR_DETAIL },
-  )(slug);
+  )(slug, tenantKey);
 }
 
+/**
+ * Every published car, with the slug of the dealership it belongs to.
+ *
+ * The tenant travels with the car because its public URL needs both halves
+ * (`/{tenant}/autos/{slug}`) and `Car.slug` is only unique per tenant. It feeds
+ * the sitemap and the detail route's `generateStaticParams`.
+ */
 export async function getPublicCarSlugs() {
   return unstable_cache(
     async () =>
@@ -152,7 +173,11 @@ export async function getPublicCarSlugs() {
           // `updatedAt` feeds the sitemap: one shared `new Date()` for every URL
           // tells Google "everything changed now" on every build, which is how a
           // sitemap teaches a crawler to ignore its lastModified.
-          select: { slug: true, updatedAt: true },
+          select: {
+            slug: true,
+            updatedAt: true,
+            tenant: { select: { slug: true } },
+          },
         }),
       ),
     [CACHE_TAGS.CARS, "car-slugs"],

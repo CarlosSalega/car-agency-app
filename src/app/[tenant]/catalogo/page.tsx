@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-
-import { activeSite } from "@/site/active";
-import { buildPageMetadata } from "@/site/contract";
+import { notFound } from "next/navigation";
 
 import { CarGrid } from "@/components/cars/car-grid";
 import { CatalogFilterBar } from "@/components/catalog/catalog-filter-bar";
@@ -12,28 +10,46 @@ import {
   getPublicCarsCount,
   getPublicCarsList,
 } from "@/lib/queries/cars";
-import Footer from "../(landing)/components/Footer";
-import { WhatsAppFloatButton } from "../(landing)/components/ui/WhatsAppFloatButton";
-import { SiteHeader } from "../(landing)/components/SiteHeader";
+import { getTenantSite } from "@/lib/tenants/public-tenant";
+import { buildPageMetadata } from "@/site/contract";
+import { siteBasePath, sitePath } from "@/site/paths";
+
+import Footer from "@/app/(landing)/components/Footer";
+import { WhatsAppFloatButton } from "@/app/(landing)/components/ui/WhatsAppFloatButton";
+import { SiteHeader } from "@/app/(landing)/components/SiteHeader";
 
 export const revalidate = 300;
 
 /**
+ * A dealership's catalog (`/{slug}/catalogo`).
+ *
+ * The tenant is resolved once per request and handed down as the composed site;
+ * the filter bar and the cards build their links from the same prefix, so a
+ * filtered view stays inside the dealership it belongs to.
+ *
  * Una vista filtrada no se indexa: hay tantas combinaciones como URLs, y Google no
  * debería elegir "SUV + Nafta + 2023" como la puerta de entrada al catálogo. La
  * canónica siempre apunta al catálogo limpio.
  */
 export async function generateMetadata({
+  params,
   searchParams,
-}: PageProps<"/catalogo">): Promise<Metadata> {
-  const params = await searchParams;
-  const isFiltered = Object.keys(params).some((key) => key !== "page");
+}: Pick<
+  PageProps<"/[tenant]/catalogo">,
+  "params" | "searchParams"
+>): Promise<Metadata> {
+  const [{ tenant }, query] = await Promise.all([params, searchParams]);
+  const site = await getTenantSite(tenant);
+  const isFiltered = Object.keys(query).some((key) => key !== "page");
+
+  if (!site) return {};
 
   return {
-    ...buildPageMetadata(activeSite, "catalog", "/catalogo"),
+    ...buildPageMetadata(site, "catalog", sitePath(site, "/catalogo")),
     ...(isFiltered ? { robots: { index: false, follow: true } } : {}),
   };
 }
+
 function buildFilters(params: {
   [key: string]: string | string[] | undefined;
 }): CarListFilters {
@@ -62,14 +78,21 @@ function buildFilters(params: {
   return filters;
 }
 
-export default async function CatalogoPage({
+export default async function TenantCatalogoPage({
+  params,
   searchParams,
-}: PageProps<"/catalogo">) {
-  const params = await searchParams;
-  const page = Number(params.page) || 1;
+}: PageProps<"/[tenant]/catalogo">) {
+  const [{ tenant }, query] = await Promise.all([params, searchParams]);
+  const site = await getTenantSite(tenant);
+
+  if (!site) {
+    notFound();
+  }
+
+  const page = Number(query.page) || 1;
   const limit = 12;
   const skip = (page - 1) * limit;
-  const filters = buildFilters(params);
+  const filters = buildFilters(query);
 
   const [cars, total, brands, session] = await Promise.all([
     getPublicCarsList(filters, skip, limit),
@@ -81,7 +104,7 @@ export default async function CatalogoPage({
   const totalPages = Math.ceil(total / limit);
 
   const queryParams = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
+  Object.entries(query).forEach(([key, value]) => {
     if (key !== "page" && value !== undefined) {
       if (Array.isArray(value)) {
         value.forEach((v) => queryParams.append(key, v));
@@ -97,29 +120,34 @@ export default async function CatalogoPage({
     <div className="bg-background min-h-screen">
       {/* El header es el mismo de la home y es `sticky`, no `fixed`: no necesita
           el `pt-24` que compensaba al navbar anterior. */}
-      <SiteHeader />
+      <SiteHeader site={site} />
 
       <CatalogFilterBar
         params={Object.fromEntries(
-          Object.entries(params).map(([key, value]) => [
+          Object.entries(query).map(([key, value]) => [
             key,
             Array.isArray(value) ? value[0] : value,
           ]),
         )}
         brands={brands}
         total={total}
+        basePath={siteBasePath(site)}
       />
 
       <div className="mx-auto w-full max-w-[1320px] px-7 py-8">
         <CarGrid
           cars={cars}
-          emptyAction={{ href: "/catalogo", label: "Limpiar filtros" }}
+          basePath={siteBasePath(site)}
+          emptyAction={{
+            href: sitePath(site, "/catalogo"),
+            label: "Limpiar filtros",
+          }}
           pagination={{ currentPage: page, totalPages, baseUrl }}
         />
       </div>
 
-      <Footer session={session?.user ?? null} />
-      <WhatsAppFloatButton />
+      <Footer site={site} session={session?.user ?? null} />
+      <WhatsAppFloatButton site={site} />
     </div>
   );
 }

@@ -2,19 +2,20 @@
 
 import Link from "next/link";
 import { track } from "@/lib/meta-pixel";
-import { activeSite } from "@/site/active";
+import type { SiteDefinition } from "@/site/contract";
+import { whatsappHref } from "@/site/whatsapp";
 
-export function WhatsAppFloatButton() {
-  // `digits` is already normalised once, in `src/site/compose.ts`: the version
-  // that normalised it in three different components is how `wa.me/+54…` shipped.
-  const phone = activeSite.whatsapp.digits;
-  const message = encodeURIComponent(
-    activeSite.identity.contact.whatsappMessage,
+export function WhatsAppFloatButton({ site }: { site: SiteDefinition }) {
+  // The digits were normalised once, in `src/site/compose.ts`: the version that
+  // normalised them in three different components is how `wa.me/+54…` shipped.
+  const href = whatsappHref(
+    site.whatsapp.digits,
+    site.identity.contact.whatsappMessage,
   );
 
   return (
     <Link
-      href={`https://wa.me/${phone}?text=${message}`}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Escribinos por WhatsApp"

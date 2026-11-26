@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Facebook, Instagram, Mail, MapPin, PhoneCall } from "lucide-react";
 
 import { TikTokIcon } from "@/components/ui/tiktok";
-import { activeSite } from "@/site/active";
+import type { SiteDefinition } from "@/site/contract";
 import { WhatsAppIcon } from "@/components/ui/whatsapp";
 
 export type LinkTreeCategory = "CONTACT" | "SOCIAL";
@@ -63,41 +63,53 @@ export function renderLinkTreeIcon(
   }
 }
 
-export const DEFAULT_LINKTREE_LINKS: LinkTreeLinkInput[] = [
-  {
-    id: "telefono",
-    category: "CONTACT",
-    label: "Llamanos",
-    href: activeSite.whatsapp.telHref,
-    iconKey: "phone",
-    sortOrder: 10,
-    isActive: true,
-  },
-  {
-    id: "whatsapp",
-    category: "CONTACT",
-    label: "Mensaje de WhatsApp",
-    href: activeSite.whatsapp.href,
-    iconKey: "whatsapp",
-    sortOrder: 20,
-    isActive: true,
-  },
-  {
-    id: "instagram",
-    category: "SOCIAL",
-    label: "Seguinos en Instagram",
-    href: activeSite.identity.social.instagram ?? "",
-    iconKey: "instagram",
-    sortOrder: 10,
-    isActive: true,
-  },
-  {
-    id: "ubicacion",
-    category: "SOCIAL",
-    label: "Ver nuestra ubicación",
-    href: activeSite.identity.mapsUrl,
-    iconKey: "location",
-    sortOrder: 20,
-    isActive: true,
-  },
-];
+/**
+ * The links the panel offers when the `linkTreeLink` table has none yet.
+ *
+ * Built from the site it is given rather than read from a module-scope constant:
+ * the phone, the WhatsApp link and the map coordinates are the dealership's, and
+ * since S3/S7 they come from its tenant row. The caller passes the site it is
+ * working on (the admin passes `activeSite` until T6 scopes it to a session).
+ */
+export function defaultLinkTreeLinks(
+  site: SiteDefinition,
+): LinkTreeLinkInput[] {
+  return [
+    {
+      id: "telefono",
+      category: "CONTACT",
+      label: "Llamanos",
+      href: site.whatsapp.telHref,
+      iconKey: "phone",
+      sortOrder: 10,
+      isActive: true,
+    },
+    {
+      id: "whatsapp",
+      category: "CONTACT",
+      label: "Mensaje de WhatsApp",
+      href: site.whatsapp.href,
+      iconKey: "whatsapp",
+      sortOrder: 20,
+      isActive: true,
+    },
+    {
+      id: "instagram",
+      category: "SOCIAL",
+      label: "Seguinos en Instagram",
+      href: site.identity.social.instagram ?? "",
+      iconKey: "instagram",
+      sortOrder: 10,
+      isActive: true,
+    },
+    {
+      id: "ubicacion",
+      category: "SOCIAL",
+      label: "Ver nuestra ubicación",
+      href: site.identity.mapsUrl,
+      iconKey: "location",
+      sortOrder: 20,
+      isActive: true,
+    },
+  ];
+}

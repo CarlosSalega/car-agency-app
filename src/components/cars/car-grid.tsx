@@ -13,6 +13,8 @@ interface CarGridProps {
     brand: { name: string };
     model: { name: string };
   })[];
+  /** The dealership's URL prefix (`/slug`); every card links inside it. */
+  basePath: string;
   pagination?: PaginationProps;
   currentPage?: number;
   totalPages?: number;
@@ -21,6 +23,7 @@ interface CarGridProps {
 
 export function CarGrid({
   cars,
+  basePath,
   pagination,
   currentPage,
   totalPages,
@@ -73,7 +76,7 @@ export function CarGrid({
   const gridContent = (
     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {cars.map((car) => (
-        <CarCard key={car.id} car={car} />
+        <CarCard key={car.id} car={car} basePath={basePath} />
       ))}
     </div>
   );

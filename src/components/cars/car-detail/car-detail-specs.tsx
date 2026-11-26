@@ -9,7 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 import { Badge } from "@/components/ui/badge";
 import { getCarBadge } from "@/components/status-badges";
-import { activeSite } from "@/site/active";
+import type { SiteDefinition } from "@/site/contract";
+import { sitePath } from "@/site/paths";
 
 import { ShareCar } from "./share-car";
 import { PAYMENT_METHOD_OPTIONS } from "@/lib/constants/enum-options";
@@ -20,9 +21,11 @@ interface CarDetailSpecsProps {
     brand: Brand;
     model: Model;
   };
+  /** The dealership's composed site: the share link is its public car URL. */
+  site: SiteDefinition;
 }
 
-export function CarDetailSpecs({ car }: CarDetailSpecsProps) {
+export function CarDetailSpecs({ car, site }: CarDetailSpecsProps) {
   const formatKm = (km: number) => {
     return new Intl.NumberFormat("es-AR").format(km);
   };
@@ -85,8 +88,8 @@ export function CarDetailSpecs({ car }: CarDetailSpecsProps) {
 
             <ShareCar
               title={car.title}
-              url={`${activeSite.url}/autos/${car.slug}`}
-              siteName={activeSite.identity.name}
+              url={`${site.url}${sitePath(site, `/autos/${car.slug}`)}`}
+              siteName={site.identity.name}
             />
           </div>
 

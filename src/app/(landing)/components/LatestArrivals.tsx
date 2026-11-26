@@ -3,6 +3,8 @@ import Link from "next/link";
 import { CarImage } from "@/components/cars/car-image";
 import { carTypeLabels } from "@/lib/constants/constants";
 import { formatKm, formatPrice } from "@/lib/utils";
+import type { SiteDefinition } from "@/site/contract";
+import { sitePath } from "@/site/paths";
 
 /**
  * The latest arrivals, as rows.
@@ -30,11 +32,12 @@ type Arrival = {
 };
 
 interface LatestArrivalsProps {
+  site: SiteDefinition;
   cars: Arrival[];
   totalCars: number;
 }
 
-export function LatestArrivals({ cars, totalCars }: LatestArrivalsProps) {
+export function LatestArrivals({ site, cars, totalCars }: LatestArrivalsProps) {
   if (cars.length === 0) return null;
 
   const remaining = Math.max(totalCars - cars.length, 0);
@@ -59,7 +62,7 @@ export function LatestArrivals({ cars, totalCars }: LatestArrivalsProps) {
           {cars.map((car) => (
             <Link
               key={car.id}
-              href={`/autos/${car.slug}`}
+              href={sitePath(site, `/autos/${car.slug}`)}
               className="border-border hover:bg-accent/40 grid grid-cols-[92px_1fr] items-center gap-x-4 gap-y-2 border-b py-4 transition-colors sm:grid-cols-[112px_1fr_auto] sm:gap-6"
             >
               <span className="border-border bg-ground block border p-1.5">
@@ -100,7 +103,7 @@ export function LatestArrivals({ cars, totalCars }: LatestArrivalsProps) {
         </div>
 
         <Link
-          href="/catalogo"
+          href={sitePath(site, "/catalogo")}
           className="border-line-strong hover:bg-accent mt-6 flex items-center justify-between gap-4 border px-5 py-4 transition-colors"
         >
           <span className="font-mono text-[11px] tracking-[0.16em] uppercase">
