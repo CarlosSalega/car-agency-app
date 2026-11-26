@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { AdminLoadingFallback, AdminShell } from "@/components/admin";
 import { getSession } from "@/lib/auth";
+import { getCallerDealership, onboardingGate } from "@/lib/tenants/onboarding";
 
 export const metadata: Metadata = {
   robots: {
@@ -38,6 +39,30 @@ export default async function AdminLayout({
 
   if (isLoginPage) {
     redirect("/admin");
+  }
+
+  /**
+   * A self-serve sign-up (S4) creates an owner **before** the dealership exists,
+   * so the first request to `/admin` can belong to an account with no tenant.
+   * The panel is tenant-scoped (T6) and, until it is, its queries read every
+   * dealership's rows — a tenantless owner must not be shown them, and must not
+   * create cars stamped with the transitional resolver's tenant. The wizard is
+   * the one screen that account can finish.
+   *
+   * The decision is `onboardingGate`'s, the same one `/onboarding` asks, so the
+   * two screens can never disagree about who belongs where (a disagreement would
+   * be a redirect loop). The gate reads the database, not a field on the session
+   * object, for the same reason.
+   */
+  const dealership = await getCallerDealership(session.userId);
+
+  if (
+    onboardingGate({
+      role: session.user.role,
+      tenantId: dealership?.id ?? null,
+    }).kind === "wizard"
+  ) {
+    redirect("/onboarding");
   }
 
   return (

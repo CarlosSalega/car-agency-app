@@ -42,9 +42,10 @@ const ERROR_COPY: Record<string, string> = {
  * tenant are the server's decision (see `src/lib/auth/server.ts`), and a form
  * that offered to send them would be advertising an input nobody may use.
  *
- * The account is created signed in, so the next screen is the admin -- which is
- * where the onboarding wizard will live (T5). Until the wizard exists, an owner
- * with no dealership anywhere is a valid intermediate state.
+ * The account is created signed in, so the next screen is the onboarding wizard
+ * (T5): signing up creates an OWNER with no dealership, and `/onboarding` is the
+ * only screen that can give the account one. The admin layout would bounce a
+ * tenantless owner back there anyway; going straight avoids the round trip.
  */
 export function SignupForm() {
   const {
@@ -93,8 +94,8 @@ export function SignupForm() {
 
       toast.success("¡Cuenta creada!");
       // A full page load, not a client navigation: the response just created
-      // the session, and the admin layout has to read it from scratch.
-      window.location.href = "/admin";
+      // the session, and the next screen has to read it from scratch.
+      window.location.href = "/onboarding";
     } catch {
       toast.error("Error de conexión con el servidor");
     }
