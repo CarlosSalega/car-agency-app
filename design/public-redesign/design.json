@@ -1,0 +1,35 @@
+{
+  "title": "Rediseño del sitio público de la concesionaria",
+  "brief": "El sitio público que ve el comprador de una concesionaria multi-tenant: la home que muestra todo el stock como una hoja de contactos (el volumen es el argumento), el catálogo con filtros que usa la misma gramática de tiras que terminan en el precio, y la ficha de cada auto armada como el objeto impreso que ya existe en ese mundo. Los tokens son los del producto en globals.css y el color de marca es del tenant, así que cada concesionaria se ve como sí misma.",
+  "feature": "odd/tasks/public-redesign.md",
+  "artboards": [
+    {
+      "file": "01-home.html",
+      "title": "Home, la hoja de contactos",
+      "tradeoff": "Todo el stock de una, en orden; menos jerarquía por auto · con la paleta clara la hoja pasa a ser un pliego blanco sobre papel, y el filete capilar de cada foto carga la separación que antes hacía el fondo oscuro",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-catalogo.html",
+      "title": "Catálogo, la misma hoja con filtros",
+      "tradeoff": "La misma gramática con filtros; más utilitario · el catálogo vive sobre papel, con las miniaturas en placas blancas con filete y la fila respondiendo con un tinte cálido en vez de un bloque oscuro",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-ficha.html",
+      "title": "Ficha, la página es el objeto",
+      "tradeoff": "La ficha como objeto; el catálogo queda fuera · la hoja blanca descansa sobre papel y no sobre una mesa oscura, así que la separación la hacen el filete y una sombra teñida de tinta",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-home-split.html",
+      "title": "Home alternativa, foto fija y columna corrida",
+      "tradeoff": "Más premium y tranquilo; menos stock por pantalla · la foto fija queda al ras sobre el papel y la costura con la columna es un filete capilar, no un borde de bloque oscuro",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

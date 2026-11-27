@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Autos Demo, la home alternativa: una foto fija del stock a un lado y el resto del sitio corrido al otro, con las tiras destacadas y el contacto."
+    />
+    <title>Autos Demo, home partida</title>
+    <style>
+      /* Hallmark · build · split-stage: la home alternativa, una foto fija y el resto corrido
+       * direccion: split-stage (draw.mjs, seed 39458063) · tipo: Switzer aproximado por el stack del sistema · paleta: la decidida en L5, papel calido #faf9f7, tinta #182234, campos #ffffff y --brand #1d4ed8 del tenant como unico acento · surface: absolute
+       * nav: dos enlaces de texto arriba del flujo, sin nombre repetido porque el h1 ya es el nombre, y la accion de marca espera en el cierre
+       * footer: el cierre es el contacto, con la accion de WhatsApp delante de la direccion
+       * pre-emit critique: P4 H5 E5 S4 R5 V4 · weakest: P, una columna fija es un recurso visto; se sostuvo con la foto urbana real del stock y no con un auto recortado en estudio
+       * L5: la foto fija ya no necesita un fondo oscuro detras, queda al ras sobre el papel y la costura la hace un filete capilar; cada miniatura pasa a placa blanca con filete
+       */
+      /* Hallmark · waive 7b · surface: absolute declarada, 40 y 41 pasan y el campo blanco mide 15.94:1 contra la tinta · el campo #ffffff de las placas sobre papel #faf9f7 es la paleta decidida en L5 y no una base sin tinte */
+      /* Hallmark · dismissed F3 · los titulares se componen a una linea y con sangria izquierda, y balance en el titular es el reflejo que el sistema evita */
+      :root {
+        color-scheme: light;
+
+        /* src/app/globals.css — la paleta decidida en L5; el sistema la recibe en T3 */
+        --background: #faf9f7;
+        --ground: #faf9f7;
+        --card: #ffffff;
+        --popover: #ffffff;
+        --accent: #f2f0ec;
+        --foreground: #182234;
+        --subtle-foreground: #3f4a5a;
+        --muted-foreground: #5a6472;
+        --primary: #182234;
+        --primary-foreground: #ffffff;
+        --destructive: #d92d20;
+        --destructive-foreground: #ffffff;
+        --border: #e3e1dc;
+        --line-strong: #c9c5bd;
+        --ring: #1d4ed8;
+
+        /* src/site/demo/theme.css — valor nuevo de L5 */
+        --brand: #1d4ed8;
+        --brand-foreground: #ffffff;
+        /* La mezcla va hacia la tinta y no hacia el ground: sobre papel, mezclar
+         * hacia el fondo lava el azul y deja el blanco del boton en 3.6:1. */
+        --brand-hover: color-mix(in oklab, var(--brand) 86%, var(--foreground));
+        --brand-active: color-mix(in oklab, var(--brand) 72%, var(--foreground));
+
+        --font-sans: -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+        --step-small: clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem);
+        --step-body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+        --step-lead: clamp(1.25rem, 1.1rem + 0.7vw, 1.625rem);
+        --step-head: clamp(2rem, 1.3rem + 3.2vw, 4rem);
+
+        --gut: 24px;
+        --page-max: 1520px;
+        --flow-pad: 40px;
+        --measure: 44ch;
+        --thumb-h: 96px;
+        --r: 0px;
+        --dim: 0.35;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        overflow-x: clip;
+      }
+
+      body {
+        margin: 0 auto;
+        max-width: var(--page-max);
+        overflow-x: clip;
+        background: var(--background);
+        color: var(--foreground);
+        font-family: var(--font-sans);
+        font-size: var(--step-small);
+        line-height: 1.5;
+        letter-spacing: -0.005em;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      ::selection {
+        background: var(--brand);
+        color: var(--brand-foreground);
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+      }
+
+      h1,
+      h2,
+      p,
+      ul {
+        margin: 0;
+        padding: 0;
+      }
+
+      ul {
+        list-style: none;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      img {
+        display: block;
+      }
+
+      .skip {
+        position: fixed;
+        top: 12px;
+        left: var(--gut);
+        z-index: 20;
+        transform: translateY(-240%);
+        background: var(--foreground);
+        color: var(--primary-foreground);
+        padding: 8px 12px;
+        font-weight: 600;
+      }
+
+      .skip:focus-visible {
+        transform: none;
+      }
+
+      /* ---------- las dos columnas ---------- */
+
+      .split {
+        display: grid;
+        grid-template-columns: 43% minmax(0, 1fr);
+        align-items: start;
+      }
+
+      .stage {
+        position: sticky;
+        top: 0;
+        height: 100svh;
+        background: var(--ground);
+        border-right: 1px solid var(--border);
+      }
+
+      .stage img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .flow {
+        padding: 0 var(--flow-pad) 48px;
+      }
+
+      /* ---------- el flujo ---------- */
+
+      .top {
+        display: flex;
+        align-items: baseline;
+        justify-content: flex-end;
+        gap: 24px;
+        padding: 20px 0 0;
+      }
+
+      .top nav {
+        display: flex;
+        gap: 24px;
+        color: var(--subtle-foreground);
+      }
+
+      .top nav a:hover,
+      .top nav a:active {
+        color: var(--foreground);
+      }
+
+      .head {
+        padding-top: 72px;
+      }
+
+      h1 {
+        font-size: var(--step-head);
+        font-weight: 600;
+        letter-spacing: -0.04em;
+        line-height: 0.95;
+        overflow-wrap: break-word;
+        min-width: 0;
+      }
+
+      .lede {
+        max-width: var(--measure);
+        padding-top: 16px;
+        font-size: var(--step-body);
+      }
+
+      .que-hacemos {
+        max-width: var(--measure);
+        padding-top: 12px;
+        color: var(--muted-foreground);
+      }
+
+      /* ---------- las tiras ---------- */
+
+      .tiras {
+        padding-top: 56px;
+      }
+
+      .tiras > h2 {
+        font-size: var(--step-lead);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+        padding-bottom: 24px;
+      }
+
+      .tira + .tira {
+        padding-top: 40px;
+      }
+
+      .tira-cabeza {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 8px;
+      }
+
+      .tira-cabeza h2 {
+        font-size: var(--step-body);
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      .tira-cabeza .desde {
+        color: var(--muted-foreground);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .marcos {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+
+      .marcos a {
+        flex: none;
+        opacity: 1;
+        transition: opacity 200ms ease-out;
+      }
+
+      .marcos img {
+        height: var(--thumb-h);
+        width: auto;
+        background: var(--card);
+        border: 1px solid var(--line-strong);
+      }
+
+      .tira:has(a:hover) a:not(:hover),
+      .tira:has(a:focus-visible) a:not(:focus-visible) {
+        opacity: var(--dim);
+      }
+
+      .mas {
+        display: inline-block;
+        margin-top: 12px;
+        color: var(--subtle-foreground);
+        text-decoration: underline;
+        text-underline-offset: 0.25em;
+      }
+
+      .mas:hover,
+      .mas:active {
+        color: var(--foreground);
+      }
+
+      /* ---------- el cierre ---------- */
+
+      .cierre {
+        margin-top: 72px;
+        padding: 0;
+      }
+
+      .cierre .datos {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+        max-width: var(--measure);
+      }
+
+      .cierre h2 {
+        font-size: var(--step-body);
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        padding-bottom: 4px;
+      }
+
+      .cierre p,
+      .cierre address {
+        font-style: normal;
+        color: var(--subtle-foreground);
+      }
+
+      .cierre a {
+        color: var(--foreground);
+        text-decoration: underline;
+        text-underline-offset: 0.25em;
+      }
+
+      .cierre a:hover,
+      .cierre a:active {
+        color: var(--brand);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 44px;
+        margin-top: 24px;
+        padding: 0 20px;
+        border: 0;
+        border-radius: var(--r);
+        background: var(--brand);
+        color: var(--brand-foreground);
+        font: inherit;
+        font-size: var(--step-small);
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background-color 160ms ease-out;
+      }
+
+      .btn:hover {
+        background: var(--brand-hover);
+      }
+
+      .btn:active {
+        background: var(--brand-active);
+      }
+
+      .firma {
+        padding-top: 40px;
+        color: var(--muted-foreground);
+      }
+
+      @media (max-width: 900px) {
+        .split {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .stage {
+          position: static;
+          height: 46svh;
+          border-right: 0;
+          border-bottom: 1px solid var(--border);
+        }
+
+        .flow {
+          padding: 0 var(--gut) 40px;
+        }
+
+        .head {
+          padding-top: 40px;
+        }
+
+        .tiras {
+          padding-top: 40px;
+        }
+
+        .cierre {
+          margin-top: 48px;
+        }
+
+        .cierre .datos {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .marcos a,
+        .btn {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#stock">Saltar al stock</a>
+
+    <div class="split">
+      <div class="stage">
+        <img
+          src="assets/toyota_corolla_3.webp"
+          alt="Toyota Corolla plateado estacionado en la calle, de tres cuartos trasero"
+          width="900"
+          height="1200"
+        />
+      </div>
+
+      <div class="flow">
+        <header class="top">
+          <nav aria-label="Principal">
+            <a href="02-catalogo.html">Catálogo</a>
+            <a href="#contacto">Contacto</a>
+          </nav>
+        </header>
+
+        <main>
+          <section class="head" aria-labelledby="quienes">
+            <h1 id="quienes">Autos Demo</h1>
+            <p class="lede">
+              Concesionaria multimarcas en Ciudad de Ejemplo. Dieciocho autos usados y 0 km.
+            </p>
+            <p class="que-hacemos">
+              Recibimos, revisamos y publicamos cada auto con su precio y su kilometraje. Si está en
+              el catálogo, está en la calle: se puede venir a ver.
+            </p>
+          </section>
+
+          <section class="tiras" id="stock" aria-labelledby="tiras-h">
+            <h2 id="tiras-h">Lo que está entrando</h2>
+
+            <div class="tira" aria-labelledby="tira-suv">
+              <div class="tira-cabeza">
+                <h3 id="tira-suv">SUV</h3>
+                <p class="desde">3 autos, desde $36.500.000</p>
+              </div>
+              <div class="marcos">
+                <a href="03-ficha.html" aria-label="Ver la ficha del Toyota Corolla Cross 2023"><img src="assets/toyota_corollacross_1.webp" alt="" width="1200" height="1164" /></a>
+                <a href="03-ficha.html" aria-label="Ver la ficha del Volkswagen Taos 2025"><img src="assets/volkswagen_taos_2025_1.webp" alt="" width="1200" height="1033" /></a>
+                <a href="03-ficha.html" aria-label="Ver la ficha del Chevrolet Tracker 2025"><img src="assets/chevrolet_tracker_2025_1.webp" alt="" width="1200" height="900" /></a>
+              </div>
+            </div>
+
+            <div class="tira" aria-labelledby="tira-pickup">
+              <div class="tira-cabeza">
+                <h3 id="tira-pickup">Pickup</h3>
+                <p class="desde">4 autos, desde $38.500.000</p>
+              </div>
+              <div class="marcos">
+                <a href="03-ficha.html" aria-label="Ver la ficha del Nissan Frontier 2020"><img src="assets/nissan_frontier_2.webp" alt="" width="1200" height="897" /></a>
+                <a href="03-ficha.html" aria-label="Ver la ficha del Ford Ranger 2021"><img src="assets/ford_ranger_1.webp" alt="" width="1200" height="675" /></a>
+                <a href="03-ficha.html" aria-label="Ver la ficha del Toyota Hilux 2022"><img src="assets/toyota_hilux_3.webp" alt="" width="1200" height="900" /></a>
+                <a href="03-ficha.html" aria-label="Ver la ficha del Volkswagen Amarok 2025"><img src="assets/volkswagen_amarok_2025_1.webp" alt="" width="1200" height="900" /></a>
+              </div>
+            </div>
+
+            <div class="tira" aria-labelledby="tira-hatch">
+              <div class="tira-cabeza">
+                <h3 id="tira-hatch">Hatchback</h3>
+                <p class="desde">6 autos, desde $10.000.000</p>
+              </div>
+              <div class="marcos">
+                <a href="03-ficha.html" aria-label="Ver la ficha del Peugeot 208 2021"><img src="assets/peugeot_208_2.webp" alt="" width="1200" height="900" /></a>
+                <a href="03-ficha.html" aria-label="Ver la ficha del Toyota Yaris 2021"><img src="assets/toyota_yaris_1.webp" alt="" width="1200" height="896" /></a>
+                <a href="03-ficha.html" aria-label="Ver la ficha del Renault Sandero 2020"><img src="assets/renault_sandero_1.webp" alt="" width="1200" height="900" /></a>
+              </div>
+              <a class="mas" href="02-catalogo.html">Ver los dieciocho en el catálogo</a>
+            </div>
+          </section>
+        </main>
+
+        <footer class="cierre" id="contacto">
+          <div class="datos">
+            <div>
+              <h2>Dónde</h2>
+              <address>
+                <a href="https://www.google.com/maps/search/?api=1&query=Calle+de+Ejemplo+123"
+                  >Calle de Ejemplo 123, Ciudad de Ejemplo</a
+                >
+              </address>
+            </div>
+            <div>
+              <h2>Horarios</h2>
+              <p>Lun a Vie 9 a 18 hs.<br />Sáb 9 a 13 hs.</p>
+            </div>
+          </div>
+          <a
+            class="btn"
+            href="https://wa.me/5490000000000?text=Hola%2C%20quiero%20consultar%20por%20un%20auto%20del%20cat%C3%A1logo."
+            >Consultar por WhatsApp</a
+          >
+          <p class="firma">Autos Demo. +54 9 000 000 0000.</p>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>
