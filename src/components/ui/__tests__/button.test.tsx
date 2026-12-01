@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
  */
 describe("Button nativeButton derivation", () => {
   function collectNativeButtonWarnings(spy: ReturnType<typeof vi.spyOn>) {
-    return spy.mock.calls.filter((call) =>
+    return spy.mock.calls.filter((call: unknown[]) =>
       String(call[0]).includes("nativeButton"),
     );
   }
