@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CarDetailGallery, CarDetailSpecs } from "@/components/cars";
@@ -9,7 +8,8 @@ import { FALLBACK_IMAGE } from "@/lib/constants";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getPublicCarBySlug, getPublicCarSlugs } from "@/lib/queries";
-import { activeSite } from "@/site/active";
+import { getTenantSite } from "@/lib/tenants/public-tenant";
+import { sitePath } from "@/site/paths";
 
 import Footer from "@/app/(landing)/components/Footer";
 import { SiteHeader } from "@/app/(landing)/components/SiteHeader";
@@ -29,19 +29,32 @@ function extractWhatsAppPhone(href: string): string {
   return "";
 }
 
+/**
+ * One car inside a dealership's public site (`/{slug}/autos/{car}`, S3/S7).
+ *
+ * Both segments are resolved per request: the tenant from the URL, then the car
+ * *inside that tenant* from the `tenantId_slug` composite, so two dealerships
+ * that happen to publish the same slug can never serve each other's unit.
+ */
 export async function generateStaticParams() {
   const slugs = await getPublicCarSlugs();
-  return slugs.map((s) => ({ slug: s.slug }));
+  return slugs.map((entry) => ({
+    tenant: entry.tenant.slug,
+    slug: entry.slug,
+  }));
 }
 
 export async function generateMetadata({
   params,
-}: Pick<PageProps<"/autos/[slug]">, "params">): Promise<Metadata> {
-  const { slug } = await params;
+}: Pick<PageProps<"/[tenant]/autos/[slug]">, "params">): Promise<Metadata> {
+  const { tenant, slug } = await params;
 
-  const car = await getPublicCarBySlug(slug);
+  const [site, car] = await Promise.all([
+    getTenantSite(tenant),
+    getPublicCarBySlug(slug, tenant),
+  ]);
 
-  if (!car || car.deletedAt) {
+  if (!site || !car || car.deletedAt) {
     return {
       title: "Auto no encontrado",
       description: "El vehículo que buscas no está disponible.",
@@ -62,8 +75,8 @@ export async function generateMetadata({
   const firstImageKey = images[0];
 
   const firstImage = firstImageKey
-    ? `${activeSite.url}/api/images/${firstImageKey}`
-    : `${activeSite.url}${FALLBACK_IMAGE}`;
+    ? `${site.url}/api/images/${firstImageKey}`
+    : `${site.url}${FALLBACK_IMAGE}`;
 
   const title = `${car.title} - ${car.brand.name} ${car.model.name}`;
   const description =
@@ -75,7 +88,7 @@ export async function generateMetadata({
     title,
     description,
     alternates: {
-      canonical: `${activeSite.url}/autos/${slug}`,
+      canonical: `${site.url}${sitePath(site, `/autos/${slug}`)}`,
     },
     openGraph: {
       title,
@@ -101,10 +114,16 @@ export async function generateMetadata({
 
 export default async function CarDetailPage({
   params,
-}: Pick<PageProps<"/autos/[slug]">, "params">) {
-  const { slug } = await params;
+}: Pick<PageProps<"/[tenant]/autos/[slug]">, "params">) {
+  const { tenant, slug } = await params;
 
-  const car = await getPublicCarBySlug(slug);
+  const site = await getTenantSite(tenant);
+
+  if (!site) {
+    notFound();
+  }
+
+  const car = await getPublicCarBySlug(slug, tenant);
 
   if (!car || car.deletedAt) {
     notFound();
@@ -130,11 +149,12 @@ export default async function CarDetailPage({
       orderBy: { sortOrder: "asc" },
       select: { href: true },
     });
-    sellerPhone = extractWhatsAppPhone(
-      whatsappLink?.href ?? process.env.NEXT_PUBLIC_WHATSAPP_PHONE ?? "",
-    );
+    // The tenant's own composed number is the last fallback: the deployment's
+    // env variable belongs to the product, not to this dealership.
+    sellerPhone =
+      extractWhatsAppPhone(whatsappLink?.href ?? "") || site.whatsapp.digits;
   }
-  const carUrl = `${activeSite.url}/autos/${car.slug}`;
+  const carUrl = `${site.url}${sitePath(site, `/autos/${car.slug}`)}`;
   const whatsappMessage = encodeURIComponent(
     `Hola! Quiero consultar por el ${car.title}${carUrl ? `: ${carUrl}` : ""}`,
   );
@@ -146,6 +166,7 @@ export default async function CarDetailPage({
     .create({
       data: {
         carId: car.id,
+        tenantId: car.tenantId,
       },
     })
     .catch(() => {});
@@ -173,10 +194,11 @@ export default async function CarDetailPage({
       model: { name: car.model.name },
     },
     {
-      siteUrl: activeSite.url,
-      dealerName: activeSite.identity.name,
-      imageUrl: (key) => `${activeSite.url}/api/images/${key}`,
-      fallbackImageUrl: `${activeSite.url}${FALLBACK_IMAGE}`,
+      siteUrl: site.url,
+      // The item's URL is inside the dealership, not at the domain root.
+      dealerName: site.identity.name,
+      imageUrl: (key) => `${site.url}/api/images/${key}`,
+      fallbackImageUrl: `${site.url}${FALLBACK_IMAGE}`,
     },
   );
 
@@ -186,7 +208,7 @@ export default async function CarDetailPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(carJsonLd) }}
       />
-      <SiteHeader />
+      <SiteHeader site={site} />
 
       {/* Los inputs del formulario y el botón de WhatsApp son primitivas
           compartidas con el panel, así que acá se apagan por selector descendiente
@@ -194,7 +216,7 @@ export default async function CarDetailPage({
       <div className="container mx-auto px-4 pt-8 pb-16 [&_a]:rounded-none [&_button]:rounded-none [&_input]:rounded-none [&_select]:rounded-none [&_textarea]:rounded-none">
         <div className="mb-12 grid gap-8 lg:grid-cols-2">
           <CarDetailGallery id={car.id} images={images} title={car.title} />
-          <CarDetailSpecs car={car} />
+          <CarDetailSpecs car={car} site={site} />
         </div>
 
         <section className="border-border border-t pt-8">
@@ -217,9 +239,9 @@ export default async function CarDetailPage({
         </section>
       </div>
 
-      <Footer session={(await getSession())?.user ?? null} />
+      <Footer site={site} session={(await getSession())?.user ?? null} />
 
-      <WhatsAppFloatButton />
+      <WhatsAppFloatButton site={site} />
 
       <MetaPixelViewContent
         content_name={car.title}

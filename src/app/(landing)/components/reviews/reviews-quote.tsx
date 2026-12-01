@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import type { PublicReview } from "@/lib/queries/reviews";
 import { formatRelativeReviewDate } from "@/lib/reviews";
-import { activeSite } from "@/site/active";
 
 /**
  * The testimonials, as one quote at a time.
@@ -16,11 +15,20 @@ import { activeSite } from "@/site/active";
  *
  * The date comes from `reviewedAt` through the same formatter the panel uses, so
  * the label can never say something the row does not.
+ *
+ * `reviewUrl` arrives as a prop: it is a column of the tenant row, and this
+ * component is client-side, so a global would either be the wrong dealership or
+ * a build-time constant that no longer exists.
  */
-export function ReviewsQuote({ reviews }: { reviews: PublicReview[] }) {
+export function ReviewsQuote({
+  reviews,
+  reviewUrl,
+}: {
+  reviews: PublicReview[];
+  reviewUrl?: string;
+}) {
   const [index, setIndex] = useState(0);
   const current = reviews[index] ?? reviews[0];
-  const reviewUrl = activeSite.identity.reviewUrl;
 
   const go = (next: number) => {
     setIndex((next + reviews.length) % reviews.length);

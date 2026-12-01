@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 
 export async function GET(
   request: NextRequest,
@@ -76,6 +77,9 @@ export async function PUT(
         action: "UPDATE",
         entity: "Settings",
         entityId: setting.id,
+        // Settings are platform-level; the audit entry still needs a tenant
+        // under today's schema (transitional resolution, T6).
+        tenantId: await getActiveTenantId(),
         userId: session.user.id,
       },
     });
@@ -129,6 +133,7 @@ export async function DELETE(
         action: "DELETE",
         entity: "Settings",
         entityId: setting.id,
+        tenantId: await getActiveTenantId(),
         userId: session.user.id,
       },
     });

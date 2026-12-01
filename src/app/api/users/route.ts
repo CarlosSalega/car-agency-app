@@ -5,6 +5,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 
 export async function GET(request: NextRequest) {
   try {
@@ -177,6 +178,9 @@ export async function POST(request: NextRequest) {
         action: "CREATE",
         entity: "User",
         entityId: user.id,
+        // Platform-level action; the audit entry still needs a tenant under
+        // today's schema (transitional resolution, T6).
+        tenantId: await getActiveTenantId(),
         userId: session.user.id,
       },
     });

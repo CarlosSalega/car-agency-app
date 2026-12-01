@@ -6,12 +6,15 @@ import type {
   SiteTheme,
 } from "./contract";
 import { envOverride, resolveSiteUrl, toWaDigits } from "./deployment";
+import { whatsappHref } from "./whatsapp";
 
 /**
  * A client's own parts, before the deployment layer is applied.
  *
- * `site/<client>/index.ts` exports one of these. It holds no environment logic:
- * everything here is the same on a laptop and in production.
+ * `site/<client>/index.ts` exports one of these, and so does the runtime tenant
+ * mapper (`src/lib/tenants/tenant-site.ts`): the difference between a client
+ * package and a database row is where the facts come from, not what shape the
+ * rest of the product consumes.
  */
 export interface SiteClient {
   id: string;
@@ -33,9 +36,6 @@ export function composeSite(client: SiteClient): SiteDefinition {
     envOverride("NEXT_PUBLIC_WHATSAPP_PHONE") ??
       client.identity.contact.phoneRaw,
   );
-
-  const hrefWith = (message: string) =>
-    `https://api.whatsapp.com/send?phone=${digits}&text=${encodeURIComponent(message)}`;
 
   return {
     id: client.id,
@@ -59,8 +59,7 @@ export function composeSite(client: SiteClient): SiteDefinition {
       // visitor taps, and a tracking number would show a number that does not
       // match the one printed next to it.
       telHref: `tel:${client.identity.contact.phoneRaw}`,
-      href: hrefWith(client.identity.contact.whatsappPrompt),
-      hrefWith,
+      href: whatsappHref(digits, client.identity.contact.whatsappPrompt),
     },
   };
 }

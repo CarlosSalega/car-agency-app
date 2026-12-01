@@ -3,8 +3,6 @@
 import { Menu, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { activeSite } from "@/site/active";
-
 import { useSectionNavigation } from "./site-nav";
 
 /**
@@ -26,11 +24,13 @@ type Panel = "search" | "menu";
 
 export function MobileHeaderActions({
   sections,
+  basePath,
 }: {
   sections: readonly { label: string; href: string }[];
+  basePath: string;
 }) {
   const [open, setOpen] = useState<Panel | null>(null);
-  const onNavigate = useSectionNavigation();
+  const onNavigate = useSectionNavigation(basePath);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -143,14 +143,18 @@ export function MobileHeaderActions({
         >
           {open === "search" ? (
             <div className="p-4">
-              <SearchForm id="mobile-search-field" inputRef={inputRef} />
+              <SearchForm
+                id="mobile-search-field"
+                inputRef={inputRef}
+                catalogHref={`${basePath}/catalogo`}
+              />
             </div>
           ) : (
             <nav aria-label="Secciones" className="px-4 py-2">
               {sections.map((section) => (
                 <a
                   key={section.href}
-                  href={`/${section.href}`}
+                  href={`${basePath}/${section.href}`}
                   onClick={(event) => {
                     setOpen(null);
                     onNavigate(event, section.href.slice(1));
@@ -175,14 +179,17 @@ export function MobileHeaderActions({
 export function SearchForm({
   id,
   inputRef,
+  catalogHref,
 }: {
   id: string;
   inputRef?: React.RefObject<HTMLInputElement | null>;
+  /** The dealership's catalog URL, prefix included: the form is a plain `GET`. */
+  catalogHref: string;
 }) {
   return (
     <form
       role="search"
-      action="/catalogo"
+      action={catalogHref}
       className="border-line-strong bg-ground focus-within:border-brand flex w-full items-center border transition-colors duration-150 ease-out"
     >
       <label htmlFor={id} className="sr-only">

@@ -144,6 +144,20 @@ describe("public car queries", () => {
     );
   });
 
+  it("scopes the car to its dealership when the caller names one", async () => {
+    carMocks.findFirst.mockResolvedValue({ slug: "car-1" });
+
+    await getPublicCarBySlug("car-1", "demo");
+
+    // `Car.slug` is unique per tenant, so the public URL `/{tenant}/autos/{car}`
+    // has to resolve both halves in one query.
+    expect(carMocks.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { slug: "car-1", tenant: { slug: "demo" }, ...publicWhere },
+      }),
+    );
+  });
+
   it("queries the public car list with findMany", async () => {
     carMocks.findMany.mockResolvedValue([]);
 
@@ -175,7 +189,14 @@ describe("public car queries", () => {
       where: publicWhere,
       // `updatedAt` is each car's sitemap `lastModified`. A single shared
       // timestamp for every URL is what teaches a crawler to ignore the field.
-      select: { slug: true, updatedAt: true },
+      //
+      // `tenant.slug` travels with the car because its public URL is
+      // `/{tenant}/autos/{slug}` (S3) and the slug alone is not unique.
+      select: {
+        slug: true,
+        updatedAt: true,
+        tenant: { select: { slug: true } },
+      },
     });
   });
 

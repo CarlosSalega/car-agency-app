@@ -13,9 +13,15 @@ interface CarCardProps {
     brand: { name: string };
     model: { name: string };
   };
+  /**
+   * The dealership's URL prefix (`/slug`). The card is the link from the
+   * catalog to a unit, and since S3 that URL is `/{slug}/autos/{car}`: a bare
+   * `/autos/{car}` would send the visitor to the product home.
+   */
+  basePath: string;
 }
 
-export function CarCard({ car }: CarCardProps) {
+export function CarCard({ car, basePath }: CarCardProps) {
   const { title, year, kilometers, fuelType, price, currency, slug } = car;
 
   const images: string[] = Array.isArray(car.images)
@@ -25,7 +31,7 @@ export function CarCard({ car }: CarCardProps) {
   const imageKey = images[0] ?? undefined;
 
   return (
-    <Link href={`/autos/${slug}`} className="group block w-full">
+    <Link href={`${basePath}/autos/${slug}`} className="group block w-full">
       {/* A hairline makes the edge deliberate: without it the card is a light
         photo against a #121212 page and the edge dissolves into the background.
         The corner is square because the public surface has no radius. */}

@@ -1,4 +1,4 @@
-import { activeSite } from "@/site/active";
+import type { SiteDefinition } from "@/site/contract";
 
 /**
  * The salon: where it is, when it is open, and how to get there.
@@ -13,8 +13,8 @@ import { activeSite } from "@/site/active";
  * the section is complete even if the map never loads. The privacy text that should
  * mention it is still pending (roadmap T0.5).
  */
-export function Salon() {
-  const { identity, whatsapp } = activeSite;
+export function Salon({ site }: { site: SiteDefinition }) {
+  const { identity, whatsapp } = site;
   const { latitude, longitude } = identity.geo;
   // `output=embed` es el mapa clásico sin API key. El zoom 16 deja el salón y la
   // manzana; `hl=es` mantiene la interfaz en castellano.

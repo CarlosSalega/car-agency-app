@@ -1,9 +1,64 @@
 import crypto from "node:crypto";
-import type { PrismaClient } from "@generated/prisma/client";
+import type { Prisma, PrismaClient } from "@generated/prisma/client";
 import { hashPassword } from "better-auth/crypto";
 import { brands } from "@/data/brands";
 import { modelsByBrand } from "@/data/modelsByBrand";
+import { demo } from "@/site/demo";
 import type { SeedCar, SeedLinkTreeLink, SeedSeller, SeedUser } from "./types";
+
+/**
+ * Creates (or re-creates after the reset) the tenant the demo seed populates.
+ *
+ * Identity lives in the database since the SaaS pivot (S6), so the seed's job
+ * is to turn the demo client package's identity into the one `Tenant` row the
+ * transitional single-tenant resolver returns. The `slug` matches the seam's
+ * id so nothing else has to agree on a name.
+ */
+export async function ensureSeedTenant(prisma: PrismaClient): Promise<string> {
+  const identity = demo.identity;
+  const tenant = await prisma.tenant.upsert({
+    where: { slug: demo.id },
+    update: {
+      name: identity.name,
+      description: identity.description,
+      phone: identity.contact.phoneRaw,
+      whatsappPhone: identity.contact.phoneRaw,
+      email: identity.contact.email ?? null,
+      addressStreet: identity.address.street,
+      addressCity: identity.address.locality,
+      geoLat: identity.geo.latitude,
+      geoLng: identity.geo.longitude,
+      mapsUrl: identity.mapsUrl,
+      instagramUrl: identity.social.instagram,
+      hours: identity.hours as unknown as Prisma.InputJsonValue,
+      brand: demo.theme.brand,
+      brandForeground: demo.theme.brandForeground,
+      logoPath: demo.assets.mark.src,
+      heroPath: demo.assets.hero.src,
+    },
+    create: {
+      slug: demo.id,
+      name: identity.name,
+      description: identity.description,
+      phone: identity.contact.phoneRaw,
+      whatsappPhone: identity.contact.phoneRaw,
+      email: identity.contact.email ?? null,
+      addressStreet: identity.address.street,
+      addressCity: identity.address.locality,
+      geoLat: identity.geo.latitude,
+      geoLng: identity.geo.longitude,
+      mapsUrl: identity.mapsUrl,
+      instagramUrl: identity.social.instagram,
+      hours: identity.hours as unknown as Prisma.InputJsonValue,
+      brand: demo.theme.brand,
+      brandForeground: demo.theme.brandForeground,
+      logoPath: demo.assets.mark.src,
+      heroPath: demo.assets.hero.src,
+    },
+    select: { id: true },
+  });
+  return tenant.id;
+}
 
 export async function resetDatabase(prisma: PrismaClient): Promise<void> {
   await prisma.review.deleteMany();
@@ -36,6 +91,8 @@ export async function createUser(prisma: PrismaClient, user: SeedUser) {
       email: user.email,
       name: user.name,
       role: user.role,
+      // The seeded admin is platform staff: no tenant.
+      tenantId: null,
       isActive: user.isActive,
       accounts: {
         create: {
@@ -51,19 +108,24 @@ export async function createUser(prisma: PrismaClient, user: SeedUser) {
 export async function createLinkTreeLinks(
   prisma: PrismaClient,
   links: SeedLinkTreeLink[],
+  tenantId: string,
 ) {
-  await prisma.linkTreeLink.createMany({ data: links });
+  await prisma.linkTreeLink.createMany({
+    data: links.map((link) => ({ ...link, tenantId })),
+  });
 }
 
 export async function createSeller(
   prisma: PrismaClient,
   seller: SeedSeller,
   createdById: string,
+  tenantId: string,
 ) {
   return prisma.seller.create({
     data: {
       firstName: seller.firstName,
       lastName: seller.lastName,
+      tenantId,
       phone: seller.phone,
       email: seller.email,
       isActive: seller.isActive,
@@ -80,12 +142,14 @@ export interface BrandModelIds {
 export async function createBrandsAndModels(
   prisma: PrismaClient,
   createdById: string,
+  tenantId: string,
 ): Promise<BrandModelIds> {
   const brandMap: Record<string, string> = {};
   const modelMap: Record<string, string> = {};
   const brandRecords = [...new Set(brands)].map((name) => ({
     id: crypto.randomUUID(),
     name,
+    tenantId,
     createdById,
   }));
 
@@ -102,6 +166,7 @@ export async function createBrandsAndModels(
       data: {
         id: crypto.randomUUID(),
         name,
+        tenantId,
         brandId: brand.id,
         createdById,
       },
@@ -129,11 +194,13 @@ export async function createCar(
   },
   images: string[],
   slug: string,
+  tenantId: string,
 ) {
   return prisma.car.create({
     data: {
       title: car.title,
       slug,
+      tenantId,
       brandId: relations.brandId,
       modelId: relations.modelId,
       sellerId: relations.sellerId,
@@ -160,6 +227,7 @@ export async function createCar(
  */
 export async function createLeads(
   prisma: PrismaClient,
+  tenantId: string,
   leads: {
     name: string;
     phone: string;
@@ -178,5 +246,7 @@ export async function createLeads(
     createdAt: Date;
   }[],
 ) {
-  return prisma.lead.createMany({ data: leads as never });
+  return prisma.lead.createMany({
+    data: leads.map((lead) => ({ ...lead, tenantId })) as never,
+  });
 }

@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { revalidateSellers } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 
 export async function GET() {
   try {
@@ -54,7 +55,12 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
 
-    const existingPhone = await prisma.seller.findUnique({ where: { phone } });
+    // Transitional single-tenant resolution (T6 replaces it with the session's
+    // tenant).
+    const tenantId = await getActiveTenantId();
+    const existingPhone = await prisma.seller.findUnique({
+      where: { tenantId_phone: { tenantId, phone } },
+    });
     if (existingPhone) {
       return NextResponse.json(
         { error: "Ya existe un vendedor con este teléfono" },
@@ -64,7 +70,7 @@ export async function POST(request: NextRequest) {
 
     if (email) {
       const existingEmail = await prisma.seller.findUnique({
-        where: { email },
+        where: { tenantId_email: { tenantId, email } },
       });
       if (existingEmail) {
         return NextResponse.json(
@@ -78,6 +84,7 @@ export async function POST(request: NextRequest) {
       data: {
         firstName,
         lastName,
+        tenantId,
         phone,
         email,
         createdById: session.user.id,
@@ -89,6 +96,7 @@ export async function POST(request: NextRequest) {
         action: "CREATE",
         entity: "Seller",
         entityId: seller.id,
+        tenantId,
         userId: session.user.id,
       },
     });

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/db";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 import { notifyNewLead } from "@/lib/leads/notify";
 import { clientKeyFrom, createRateLimiter } from "@/lib/rate-limit";
 import { LEAD_HONEYPOT_FIELD, leadSubmitSchema } from "@/lib/validations/lead";
@@ -87,6 +88,9 @@ export async function POST(request: NextRequest) {
   const { name, phone, email, message, carSlug, attribution } = parsed.data;
 
   try {
+    // Transitional single-tenant resolution (T2 will take it from the page's
+    // URL segment, which is where a public visitor's tenant actually lives).
+    const tenantId = await getActiveTenantId();
     // The slug comes from the page the visitor was on. Resolving it here is what
     // attaches the car and, through it, the seller who should answer: the client
     // never claims either.
@@ -96,7 +100,7 @@ export async function POST(request: NextRequest) {
 
     if (carSlug) {
       const car = await prisma.car.findUnique({
-        where: { slug: carSlug },
+        where: { tenantId_slug: { tenantId, slug: carSlug } },
         select: { id: true, title: true, sellerId: true, deletedAt: true },
       });
 
@@ -111,6 +115,7 @@ export async function POST(request: NextRequest) {
 
     const lead = await prisma.lead.create({
       data: {
+        tenantId,
         name,
         phone,
         email,

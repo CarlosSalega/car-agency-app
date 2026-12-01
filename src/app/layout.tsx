@@ -5,14 +5,14 @@ import { Afacad, Adamina, Fira_Code } from "next/font/google";
 import Script from "next/script";
 
 import { Toaster } from "@/components/ui/sonner";
-import { activeSite } from "@/site/active";
-import { buildSiteMetadata } from "@/site/contract";
+import { buildProductMetadata } from "@/site/product";
 import { AttributionCapture } from "@/components/leads";
 import { MetaPixelProvider } from "@/lib/meta-pixel";
 
 import "./globals.css";
-// The client's brand tokens. A stable path on purpose: which client's theme it
-// resolves to is decided inside `src/site/`, so this file never names a client.
+// The brand tokens. A stable path on purpose: which stylesheet it resolves to is
+// decided inside `src/site/`, so this file never names a client. Per-tenant
+// server-side theming is a later task; today every tenant inherits these tokens.
 import "@/site/theme.css";
 
 /**
@@ -39,8 +39,14 @@ const fontMono = Fira_Code({
   variable: "--font-mono",
 });
 
+/**
+ * The document defaults are the **product's** since S7: `/` is the platform's
+ * landing, and the dealerships live under `/{slug}` with their own metadata
+ * (`src/app/[tenant]/layout.tsx`). Inheriting the build-time client here is what
+ * used to put one dealership's name on every page of the deployment.
+ */
 export const metadata = {
-  ...buildSiteMetadata(activeSite),
+  ...buildProductMetadata(),
   robots: {
     index: true,
     follow: true,

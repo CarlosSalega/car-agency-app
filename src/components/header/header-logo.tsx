@@ -1,10 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { HEADER_CONTENT } from "@/data/header";
+import { headerContent } from "@/data/header";
+import type { SiteDefinition } from "@/site/contract";
 
-export function HeaderLogo() {
-  const { logo, brand } = HEADER_CONTENT;
+export function HeaderLogo({ site }: { site: SiteDefinition }) {
+  const { logo } = headerContent(site);
 
   return (
     <div className="flex w-40 justify-start">

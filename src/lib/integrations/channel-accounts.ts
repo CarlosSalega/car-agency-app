@@ -87,6 +87,7 @@ export async function saveTokens({
   accessToken,
   refreshToken,
   expiresAt,
+  tenantId,
 }: {
   channel: Channel;
   remoteUserId: string;
@@ -95,6 +96,7 @@ export async function saveTokens({
   accessToken: string;
   refreshToken: string;
   expiresAt: Date;
+  tenantId: string;
 }): Promise<void> {
   const ring = loadKeyRing(process.env);
 
@@ -108,9 +110,9 @@ export async function saveTokens({
 
   await prisma.channelAccount.upsert({
     where: {
-      channel_remoteUserId: { channel, remoteUserId },
+      tenantId_channel_remoteUserId: { tenantId, channel, remoteUserId },
     },
-    create: { channel, remoteUserId, ...sealed },
+    create: { channel, remoteUserId, tenantId, ...sealed },
     update: sealed,
   });
 }

@@ -3,6 +3,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { demo } from "@/site/demo";
+
 import Reviews from "../Reviews";
 
 /**
@@ -58,13 +60,13 @@ describe("the public reviews section", () => {
   });
 
   it("renders nothing when no review is published", async () => {
-    await expect(Reviews()).resolves.toBeNull();
+    await expect(Reviews({ site: demo })).resolves.toBeNull();
   });
 
   it("renders the published testimonial, verbatim", async () => {
     getPublishedReviews.mockResolvedValue(published);
 
-    render(await Reviews());
+    render(await Reviews({ site: demo }));
 
     expect(screen.getByText("Ana Pérez")).toBeTruthy();
     expect(screen.getByText(/Atención clara y sin vueltas/)).toBeTruthy();
@@ -74,7 +76,7 @@ describe("the public reviews section", () => {
   it("switches the quote when a different author is chosen", async () => {
     getPublishedReviews.mockResolvedValue(published);
 
-    render(await Reviews());
+    render(await Reviews({ site: demo }));
     await userEvent.click(
       screen.getByRole("tab", { name: "Diego Gómez · 4★" }),
     );
@@ -91,7 +93,7 @@ describe("the public reviews section", () => {
     // and the count is 2, not the previous client's 6.
     getPublishedReviewSummary.mockResolvedValue({ count: 2, average: 4.5 });
 
-    render(await Reviews());
+    render(await Reviews({ site: demo }));
 
     expect(screen.getByText(/4\.5 \/ 5 · 2 reseñas/)).toBeTruthy();
     expect(screen.queryByText(/6 reseñas/)).toBeNull();
@@ -105,7 +107,7 @@ describe("the public reviews section", () => {
     getPublishedReviews.mockResolvedValue(published);
     getPublishedReviewSummary.mockResolvedValue(null);
 
-    render(await Reviews());
+    render(await Reviews({ site: demo }));
 
     expect(screen.getByText("Ana Pérez")).toBeTruthy();
     // No mean, no count: the section publishes nothing rather than guessing.

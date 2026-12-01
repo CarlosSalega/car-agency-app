@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 
-import { activeSite } from "@/site/active";
+import type { SiteDefinition } from "@/site/contract";
+import { whatsappHref } from "@/site/whatsapp";
 
 /**
  * Free appraisal, as the entry point of the deal.
@@ -20,15 +21,19 @@ import { activeSite } from "@/site/active";
  * The sentence at the bottom says that out loud: the range gets confirmed with the
  * car in front of us.
  */
-export function AppraisalSection() {
-  const { whatsapp } = activeSite;
+export function AppraisalSection({ site }: { site: SiteDefinition }) {
+  const { whatsapp } = site;
   const [vehicle, setVehicle] = useState("");
   const [year, setYear] = useState("");
   const [kilometers, setKilometers] = useState("");
 
   const ready = vehicle.trim().length > 1 && year.trim().length > 0;
 
-  const href = whatsapp.hrefWith(
+  // The digits travel as data and the link is built here, on the client: the
+  // message depends on what the visitor typed, and a site definition cannot
+  // carry a function across the server/client boundary.
+  const href = whatsappHref(
+    whatsapp.digits,
     [
       "Hola! Quiero que me tasen el vehículo.",
       "",

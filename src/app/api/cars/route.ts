@@ -4,6 +4,7 @@ import { generateSlugBase, generateUniqueSlug } from "@/lib/cars/slug";
 import { revalidateCar, revalidateCars } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 import { carSchema } from "@/lib/validations/car";
 import type { CreateCarPayload } from "@/types/car-form";
 
@@ -54,6 +55,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Transitional single-tenant resolution (T6 replaces it with the session's
+    // tenant).
+    const tenantId = await getActiveTenantId();
     const slug = await generateUniqueSlug(
       generateSlugBase(
         brand.name,
@@ -62,12 +66,14 @@ export async function POST(request: NextRequest) {
         Number(data.year),
         Number(data.kilometers),
       ),
+      tenantId,
     );
 
     const car = await prisma.car.create({
       data: {
         title: data.title,
         slug,
+        tenantId,
         brandId: data.brandId,
         modelId: data.modelId,
         sellerId: data.sellerId ?? null,
@@ -95,6 +101,7 @@ export async function POST(request: NextRequest) {
         action: "CREATE",
         entity: "Car",
         entityId: car.id,
+        tenantId,
         userId: session.user.id,
       },
     });

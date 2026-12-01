@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
-import { HEADER_CONTENT } from "@/data/header";
+import { headerContent } from "@/data/header";
+import { activeSite } from "@/site/active";
 
 /**
  * Shell for the pages that must be reachable **before** a session exists:
@@ -27,7 +28,8 @@ export default function AuthLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { logo } = HEADER_CONTENT;
+  // Auth screens have no tenant: the plate is the product's own demo pack.
+  const { logo } = headerContent(activeSite);
 
   return (
     <div className="bg-background flex min-h-dvh items-center justify-center p-4">

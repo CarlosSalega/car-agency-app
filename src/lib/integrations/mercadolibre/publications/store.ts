@@ -183,7 +183,7 @@ export async function ensurePrismaPublication(
 ): Promise<EnsuredPublication> {
   const car = await prisma.car.findUnique({
     where: { id: carId },
-    select: { id: true, deletedAt: true },
+    select: { id: true, deletedAt: true, tenantId: true },
   });
 
   if (car === null) {
@@ -200,7 +200,7 @@ export async function ensurePrismaPublication(
     where: {
       carId_channel_accountId: { carId, channel: CHANNEL, accountId },
     },
-    create: { carId, channel: CHANNEL, accountId },
+    create: { carId, channel: CHANNEL, accountId, tenantId: car.tenantId },
     // An existing row is left exactly as it is: this command queues work, it
     // does not reset the state of a publication that may already be live.
     update: {},

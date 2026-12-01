@@ -14,10 +14,17 @@ export function generateSlugBase(
   });
 }
 
-export async function generateUniqueSlug(base: string) {
+/**
+ * Slug uniqueness is per dealership: two tenants can both publish a
+ * "peugeot-208-2021", each at its own `/{tenant}/autos/{slug}` (S3).
+ */
+export async function generateUniqueSlug(
+  base: string,
+  tenantId: string,
+): Promise<string> {
   let slug = base;
 
-  while (await prisma.car.findFirst({ where: { slug } })) {
+  while (await prisma.car.findFirst({ where: { tenantId, slug } })) {
     slug = `${base}-${Math.random().toString(36).slice(2, 6)}`;
   }
 

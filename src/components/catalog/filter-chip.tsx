@@ -23,6 +23,12 @@ interface FilterChipProps {
   value: string;
   active?: boolean;
   params: URLSearchParams;
+  /**
+   * The dealership's URL prefix (`/slug`). The chip builds its own link from the
+   * filter state, so the prefix has to travel with it; without it the chip leaves
+   * the dealership's site for a catalog that no longer exists at the domain root.
+   */
+  basePath: string;
 }
 
 export function FilterChip({
@@ -31,10 +37,11 @@ export function FilterChip({
   value,
   active = false,
   params,
+  basePath,
 }: FilterChipProps) {
   return (
     <Link
-      href={toggleFacet(params, facet, value)}
+      href={`${basePath}${toggleFacet(params, facet, value)}`}
       aria-current={active ? "true" : undefined}
       className={`border px-2.5 py-1.5 font-mono text-[11px] tracking-[0.04em] whitespace-nowrap transition-colors ${
         active

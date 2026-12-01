@@ -3,6 +3,8 @@ import {
   getPublishedReviews,
 } from "@/lib/queries/reviews";
 
+import type { SiteDefinition } from "@/site/contract";
+
 import { ReviewsQuote } from "./reviews/reviews-quote";
 
 /**
@@ -25,7 +27,7 @@ import { ReviewsQuote } from "./reviews/reviews-quote";
  * What changed is the shape: one large quote instead of six cards, and the names
  * on the side as a list you can click.
  */
-export default async function Reviews() {
+export default async function Reviews({ site }: { site: SiteDefinition }) {
   const [reviews, summary] = await Promise.all([
     getPublishedReviews(),
     getPublishedReviewSummary(),
@@ -59,7 +61,7 @@ export default async function Reviews() {
           )}
         </div>
 
-        <ReviewsQuote reviews={reviews} />
+        <ReviewsQuote reviews={reviews} reviewUrl={site.identity.reviewUrl} />
       </div>
     </section>
   );

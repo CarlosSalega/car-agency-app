@@ -4,6 +4,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 
 export async function GET(
   request: NextRequest,
@@ -184,6 +185,7 @@ export async function PUT(
         action: "UPDATE",
         entity: "User",
         entityId: user.id,
+        tenantId: await getActiveTenantId(),
         userId: session.user.id,
       },
     });
@@ -267,6 +269,7 @@ export async function DELETE(
         action: "DELETE",
         entity: "User",
         entityId: id,
+        tenantId: await getActiveTenantId(),
         userId: session.user.id,
       },
     });

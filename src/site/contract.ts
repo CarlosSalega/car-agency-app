@@ -119,8 +119,21 @@ export interface SiteAssets {
   appleIcon: string;
 }
 
+/**
+ * One dealership's public site, as a request composes it.
+ *
+ * **Plain data on purpose.** Since S3/S7 this object is built per request from a
+ * `Tenant` row and handed to both server and client components, and a React
+ * Server Component cannot serialize a function into a Client Component. A
+ * message other than the site's own default is built with `whatsappHref`
+ * (`src/site/whatsapp.ts`) instead of a method on this object.
+ */
 export interface SiteDefinition {
-  /** Folder name under `src/site/`, and the future value of `SITE_SLUG`. */
+  /**
+   * The client's identity. For a client package it is the folder name under
+   * `src/site/`; for a runtime site it is the tenant's slug, which is also the
+   * public URL prefix (see `sitePath`).
+   */
   id: string;
   /** Public origin, resolved from the deployment environment. */
   url: string;
@@ -136,8 +149,6 @@ export interface SiteDefinition {
     telHref: string;
     /** Default link, with the identity's message prefilled. */
     href: string;
-    /** Builds a link with a different prefilled message. */
-    hrefWith(message: string): string;
   };
 }
 

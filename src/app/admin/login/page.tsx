@@ -4,7 +4,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { LoginForm } from "@/components/login-form";
-import { HEADER_CONTENT } from "@/data/header";
+import { headerContent } from "@/data/header";
+import { activeSite } from "@/site/active";
 import { getSession } from "@/lib/auth";
 
 export const metadata: Metadata = {
@@ -21,7 +22,9 @@ export default async function LoginPage() {
     redirect("/admin");
   }
 
-  const { logo } = HEADER_CONTENT;
+  // The admin is not tenant-scoped yet (T6): the plate it shows is the
+  // product's own demo pack.
+  const { logo } = headerContent(activeSite);
 
   return (
     <div className="bg-background flex min-h-dvh items-center justify-center p-4">

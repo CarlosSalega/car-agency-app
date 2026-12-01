@@ -4,7 +4,7 @@ type HeaderUserProps = {
   user: {
     name: string | null;
     email: string;
-    role: "ADMIN" | "COLLABORATOR";
+    role: "ADMIN" | "COLLABORATOR" | "OWNER";
   } | null;
 };
 

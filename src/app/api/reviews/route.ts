@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { revalidateReviews } from "@/lib/cache";
 import { prisma } from "@/lib/db";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 import { reviewCreateSchema } from "@/lib/validations/review";
 
 /**
@@ -63,9 +64,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Transitional single-tenant resolution (T6 replaces it with the session's
+    // tenant).
+    const tenantId = await getActiveTenantId();
     const review = await prisma.$transaction(async (tx) => {
       const created = await tx.review.create({
         data: {
+          tenantId,
           authorName: parsed.data.authorName,
           rating: parsed.data.rating,
           text: parsed.data.text,
@@ -84,6 +89,7 @@ export async function POST(request: NextRequest) {
           action: "CREATE",
           entity: "Review",
           entityId: created.id,
+          tenantId,
           userId: session.user.id,
         },
       });

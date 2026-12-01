@@ -1,7 +1,8 @@
 import Link from "next/link";
 
 import { AdminDropdown } from "@/components/admin";
-import { activeSite } from "@/site/active";
+import type { SiteDefinition } from "@/site/contract";
+import { siteBasePath } from "@/site/paths";
 
 /**
  * The footer.
@@ -13,19 +14,27 @@ import { activeSite } from "@/site/active";
  *
  * The "Acceso" link is deliberate and stays: it is the only way into `/admin`
  * from the public site, and the header dropped its user menu on purpose.
+ *
+ * Every link is built from the `site` prop, because the pages it points at live
+ * under the dealership's slug since S3 (`/demo/catalogo`), not at the domain
+ * root, which is the product's own landing.
  */
-const SITE_LINKS = [
-  { label: "Catálogo", href: "/catalogo" },
-  { label: "Últimos ingresos", href: "/#ingresos" },
-  { label: "Por qué elegirnos", href: "/#porque" },
-  { label: "Formas de pago", href: "/#pago" },
-] as const;
+function siteLinks(site: SiteDefinition) {
+  const basePath = siteBasePath(site);
+
+  return [
+    { label: "Catálogo", href: `${basePath}/catalogo` },
+    { label: "Últimos ingresos", href: `${basePath}/#ingresos` },
+    { label: "Por qué elegirnos", href: `${basePath}/#porque` },
+    { label: "Formas de pago", href: `${basePath}/#pago` },
+  ] as const;
+}
 
 /** Lo mínimo que el dropdown necesita; se resuelve en la página, en el servidor. */
 export interface FooterSession {
   name: string | null;
   email: string;
-  role: "ADMIN" | "COLLABORATOR";
+  role: "ADMIN" | "COLLABORATOR" | "OWNER";
 }
 
 /**
@@ -34,11 +43,15 @@ export interface FooterSession {
  * volvería un componente de servidor y rompería ese árbol.
  */
 export default function Footer({
+  site,
   session = null,
 }: {
+  /** The dealership being read, composed per request from its tenant row. */
+  site: SiteDefinition;
   session?: FooterSession | null;
 }) {
-  const { identity, whatsapp } = activeSite;
+  const { identity, whatsapp } = site;
+  const links = siteLinks(site);
 
   return (
     <footer className="py-12">
@@ -59,7 +72,7 @@ export default function Footer({
               Sitio
             </h2>
             <ul className="text-subtle-foreground grid gap-2 text-sm">
-              {SITE_LINKS.map((link) => (
+              {links.map((link) => (
                 <li key={link.href}>
                   <Link href={link.href} className="hover:text-foreground">
                     {link.label}

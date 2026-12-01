@@ -54,6 +54,7 @@ describe("saveTokens", () => {
     await saveTokens({
       channel: "MERCADOLIBRE",
       remoteUserId: "123456789",
+      tenantId: "tenant-1",
       accessToken: "APP_USR-access",
       refreshToken: "TG-REFRESH",
       expiresAt: EXPIRES_AT,
@@ -63,7 +64,8 @@ describe("saveTokens", () => {
 
     const args = db.upsert.mock.calls[0][0];
     expect(args.where).toEqual({
-      channel_remoteUserId: {
+      tenantId_channel_remoteUserId: {
+        tenantId: "tenant-1",
         channel: "MERCADOLIBRE",
         remoteUserId: "123456789",
       },
@@ -86,6 +88,7 @@ describe("saveTokens", () => {
       saveTokens({
         channel: "MERCADOLIBRE",
         remoteUserId: "123456789",
+        tenantId: "tenant-1",
         accessToken: "APP_USR-access",
         refreshToken: "TG-REFRESH",
         expiresAt: EXPIRES_AT,
@@ -108,6 +111,7 @@ describe("saveTokens display fields", () => {
     await saveTokens({
       channel: "MERCADOLIBRE",
       remoteUserId: "123456789",
+      tenantId: "tenant-1",
       remoteNickname: "AUTOS DEMO",
       siteId: "MLA",
       accessToken: "APP_USR-access",
@@ -128,6 +132,7 @@ describe("saveTokens display fields", () => {
     const base = {
       channel: "MERCADOLIBRE" as const,
       remoteUserId: "123456789",
+      tenantId: "tenant-1",
       accessToken: "APP_USR-access",
       refreshToken: "TG-REFRESH",
       expiresAt: EXPIRES_AT,

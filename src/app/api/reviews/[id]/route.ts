@@ -71,7 +71,7 @@ export async function PATCH(
     const review = await prisma.$transaction(async (tx) => {
       const existing = await tx.review.findUnique({
         where: { id },
-        select: { id: true },
+        select: { id: true, tenantId: true },
       });
 
       if (!existing) return null;
@@ -87,6 +87,8 @@ export async function PATCH(
           action: "UPDATE",
           entity: "Review",
           entityId: updated.id,
+          // The review belongs to a tenant; the audit entry follows it.
+          tenantId: existing.tenantId,
           userId: session.user.id,
         },
       });
@@ -139,7 +141,7 @@ export async function DELETE(
     const deleted = await prisma.$transaction(async (tx) => {
       const existing = await tx.review.findUnique({
         where: { id },
-        select: { id: true },
+        select: { id: true, tenantId: true },
       });
 
       if (!existing) return false;
@@ -151,6 +153,7 @@ export async function DELETE(
           action: "DELETE",
           entity: "Review",
           entityId: id,
+          tenantId: existing.tenantId,
           userId: session.user.id,
         },
       });

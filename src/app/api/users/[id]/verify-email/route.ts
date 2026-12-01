@@ -4,6 +4,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { auth } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 import { isEmailConfigured } from "@/lib/email/send";
 
 /**
@@ -77,6 +78,7 @@ export async function POST(
         action: "UPDATE",
         entity: "User",
         entityId: user.id,
+        tenantId: await getActiveTenantId(),
         userId: session.user.id,
       },
     });

@@ -22,7 +22,7 @@ interface AdminDropdownProps {
   user: {
     name: string | null;
     email: string;
-    role: "ADMIN" | "COLLABORATOR";
+    role: "ADMIN" | "COLLABORATOR" | "OWNER";
   };
   /**
    * `icon` (default) is the panel's square button. `text` is for the public

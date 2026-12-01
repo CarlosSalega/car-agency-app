@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { activeSite } from "@/site/active";
+import type { SiteDefinition } from "@/site/contract";
+import { siteBasePath, sitePath } from "@/site/paths";
 
 import { MobileHeaderActions, SearchForm } from "./mobile-header-actions";
 import { SiteNav } from "./site-nav";
@@ -21,8 +22,13 @@ import { SiteNav } from "./site-nav";
  * 3. **The WhatsApp button is desktop-only.** On a phone the floating button
  *    already covers it; a second red block in the header is noise that costs the
  *    width the search needs.
- * 4. **No client identity in this file.** The name and the links come from
- *    `activeSite`; `src/site/__tests__/brand-leak.test.ts` fails otherwise.
+ * 4. **No client identity in this file.** The name, the phone and the assets
+ *    arrive as the `site` prop, composed per request from the tenant row
+ *    (`src/lib/tenants/tenant-site.ts`); `src/site/__tests__/brand-leak.test.ts`
+ *    fails on a literal.
+ * 5. **Every link stays inside the dealership.** Since S3 the site lives under
+ *    `/{slug}`, so the logo, the section anchors and the search form all carry
+ *    the prefix handed down as `site`.
  */
 
 const SECTIONS = [
@@ -34,8 +40,9 @@ const SECTIONS = [
   { label: "Contacto", href: "#contacto" },
 ] as const;
 
-export function SiteHeader() {
-  const { identity, whatsapp } = activeSite;
+export function SiteHeader({ site }: { site: SiteDefinition }) {
+  const { identity, whatsapp } = site;
+  const basePath = siteBasePath(site);
 
   return (
     <header className="border-border bg-background/95 sticky top-0 z-40 w-full border-b backdrop-blur">
@@ -44,24 +51,27 @@ export function SiteHeader() {
             monograma y el espaciado del logotipo. 16px de alto en mobile (150px de
             ancho) y 20px en desktop, que es lo que entra junto a la lupa en 320. */}
         <Link
-          href="/"
+          href={basePath}
           className="flex shrink-0 items-center transition-opacity hover:opacity-80"
         >
           <Image
-            src={activeSite.assets.wordmark.src}
+            src={site.assets.wordmark.src}
             alt={identity.name}
-            width={activeSite.assets.wordmark.width}
-            height={activeSite.assets.wordmark.height}
+            width={site.assets.wordmark.width}
+            height={site.assets.wordmark.height}
             className="h-4 w-auto md:h-5"
             preload
           />
         </Link>
 
-        <SiteNav sections={SECTIONS} />
+        <SiteNav sections={SECTIONS} basePath={basePath} />
 
         {/* Desktop: la barra vive en la fila. */}
         <div className="ml-auto hidden w-full max-w-[340px] flex-1 basis-[200px] md:block">
-          <SearchForm id="site-search" />
+          <SearchForm
+            id="site-search"
+            catalogHref={sitePath(site, "/catalogo")}
+          />
         </div>
 
         <a
@@ -75,7 +85,7 @@ export function SiteHeader() {
 
         {/* Mobile: logo — espacio — lupa y menú. Los dos paneles y el cierre por
             click viven en el componente cliente. */}
-        <MobileHeaderActions sections={SECTIONS} />
+        <MobileHeaderActions sections={SECTIONS} basePath={basePath} />
       </div>
     </header>
   );

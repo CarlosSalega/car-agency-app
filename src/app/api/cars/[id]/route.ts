@@ -4,6 +4,7 @@ import { revalidateCar, revalidateCars } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { ImageService } from "@/lib/images/image-service";
 import { CAR_FORBIDDEN_MESSAGE, canManageCar, getSession } from "@/lib/auth";
+import { getActiveTenantId } from "@/lib/tenants/active-tenant";
 import { carSchema } from "@/lib/validations/car";
 
 export async function GET(
@@ -63,6 +64,9 @@ export async function DELETE(
 
     const { id } = await params;
 
+    // Transitional single-tenant resolution (T6 replaces it with the session's
+    // tenant).
+    const tenantId = await getActiveTenantId();
     const car = await prisma.car.findUnique({ where: { id } });
 
     if (!car) {
@@ -100,6 +104,7 @@ export async function DELETE(
         action: "DELETE",
         entity: "Car",
         entityId: id,
+        tenantId,
         userId: session.user.id,
       },
     });
@@ -129,6 +134,10 @@ export async function PUT(
 
     const { id } = await params;
     const body = await request.json();
+
+    // Transitional single-tenant resolution (T6 replaces it with the session's
+    // tenant).
+    const tenantId = await getActiveTenantId();
 
     const parsed = carSchema.safeParse(body);
 
@@ -223,6 +232,7 @@ export async function PUT(
         action: "UPDATE",
         entity: "Car",
         entityId: car.id,
+        tenantId,
         userId: session.user.id,
       },
     });

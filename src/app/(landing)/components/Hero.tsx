@@ -1,7 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { activeSite } from "@/site/active";
+import type { SiteDefinition } from "@/site/contract";
+import { sitePath } from "@/site/paths";
+import { whatsappHref } from "@/site/whatsapp";
 
 /**
  * The only split on the page: the unit on the left, the offer on the right.
@@ -17,26 +19,27 @@ import { activeSite } from "@/site/active";
  *    the published price: what a person standing at the lot would read on the
  *    sticker.
  * 3. **The numbers are read, not written.** The stock count comes from the
- *    database and the address from the site package, so a second dealership gets
- *    its own without touching this file.
+ *    database and the address from the tenant row handed down as `site`, so a
+ *    second dealership gets its own without touching this file.
  */
 
 interface HeroProps {
+  site: SiteDefinition;
   totalCars: number;
 }
 
-export function Hero({ totalCars }: HeroProps) {
-  const { identity, whatsapp } = activeSite;
+export function Hero({ site, totalCars }: HeroProps) {
+  const { identity, whatsapp } = site;
 
   return (
     <section className="border-border grid border-b xl:grid-cols-2">
       {/* La unidad, a sangre */}
       <div className="bg-ground border-border relative min-h-[56svh] overflow-hidden border-b xl:min-h-[calc(100svh-62px)] xl:border-r xl:border-b-0">
         <Image
-          src={activeSite.assets.hero.src}
+          src={site.assets.hero.src}
           alt={`El equipo de ${identity.name} en ${identity.address.display}`}
-          width={activeSite.assets.hero.width}
-          height={activeSite.assets.hero.height}
+          width={site.assets.hero.width}
+          height={site.assets.hero.height}
           sizes="(max-width: 1280px) 100vw, 50vw"
           priority
           className="absolute inset-0 h-full w-full object-cover object-[50%_42%]"
@@ -87,7 +90,7 @@ export function Hero({ totalCars }: HeroProps) {
             y acá los dos son la misma acción: empezar. */}
         <div className="mt-8 grid gap-3 sm:grid-cols-2">
           <Link
-            href="/catalogo"
+            href={sitePath(site, "/catalogo")}
             className="bg-primary text-primary-foreground hover:bg-primary/90 flex h-11 w-full items-center justify-center px-5 font-mono text-[11px] font-bold tracking-[0.16em] uppercase transition-colors"
           >
             Mirá nuestro stock
@@ -95,7 +98,8 @@ export function Hero({ totalCars }: HeroProps) {
           {/* El segundo CTA arranca la operación en vez de proponer una visita:
               "tasá mi usado" es lo que el cliente quiere resolver. */}
           <a
-            href={whatsapp.hrefWith(
+            href={whatsappHref(
+              whatsapp.digits,
               "Hola! Quiero tasar mi vehículo y ver qué me conviene.",
             )}
             target="_blank"
