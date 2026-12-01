@@ -66,6 +66,7 @@ vi.mock("next/navigation", () => ({
 
 import TenantLandingPage from "../page";
 import { tenantSite } from "@/lib/tenants/tenant-site";
+import { formatPrice } from "@/lib/utils";
 import type {
   PublicReview,
   PublishedReviewSummary,
@@ -213,6 +214,18 @@ describe("the dealership home at /{slug}", () => {
     });
   });
 
+  it("answers a slug no active tenant owns with a 404, never a fallback", async () => {
+    // The page now reads a showroom's worth of inventory, so the short circuit
+    // matters: an unknown or suspended slug must not reach for another
+    // dealership's cars on its way to the 404.
+    state.getTenantSite.mockResolvedValue(null);
+
+    await expect(renderLanding()).rejects.toThrow("notFound");
+
+    expect(state.getPublicCarsList).not.toHaveBeenCalled();
+    expect(state.getPublicLatestCars).not.toHaveBeenCalled();
+  });
+
   it("renders the dealership's own name, not another business's", async () => {
     await renderLanding();
 
@@ -319,7 +332,7 @@ describe("the showroom header", () => {
  * its caption, and the pressed state is announced.
  */
 const CAR_DEFAULTS = {
-  version: null,
+  version: null as string | null,
   year: 2025,
   kilometers: 0,
   type: "SUV",
@@ -459,5 +472,224 @@ describe("the showroom hero", () => {
     await renderLanding();
 
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  });
+});
+
+/**
+ * Slice 3 of T8: the row of three offer cards and the six-vehicle column.
+ *
+ * The artboard prints three identical cards — photo, name, a small label, the
+ * figure, one line of payment methods and one filled action — beside a column of
+ * six vehicles, each a photo with its name centred underneath. Here every field
+ * is the row's: the figure is `formatPrice`, the payment line names the methods
+ * the car actually accepts, the action opens that car's page, and the column is
+ * the six most recent `AVAILABLE` units.
+ */
+const STOCK_POOL = [
+  ...ZERO_KM,
+  car({
+    id: "car-hilux",
+    slug: "toyota-hilux-2022",
+    title: "Toyota Hilux 2022",
+    price: 45000000,
+    year: 2022,
+    kilometers: 60000,
+    type: "PICKUP",
+    images: ["toyota_hilux_3"],
+    createdAt: new Date("2026-01-20T00:00:00.000Z"),
+  }),
+  car({
+    id: "car-corolla-cross",
+    slug: "toyota-corolla-cross-2023",
+    title: "Toyota Corolla Cross 2023",
+    price: 41000000,
+    year: 2023,
+    kilometers: 32000,
+    images: ["toyota_corollacross_1"],
+    createdAt: new Date("2026-01-18T00:00:00.000Z"),
+  }),
+  car({
+    id: "car-ranger",
+    slug: "ford-ranger-2021",
+    title: "Ford Ranger 2021",
+    price: 38000000,
+    year: 2021,
+    kilometers: 78000,
+    type: "PICKUP",
+    images: ["ford_ranger_1"],
+    createdAt: new Date("2026-01-15T00:00:00.000Z"),
+  }),
+  car({
+    id: "car-focus",
+    slug: "ford-focus-2018",
+    title: "Ford Focus 2018",
+    price: 24000000,
+    year: 2018,
+    kilometers: 96000,
+    images: ["ford_focus_1"],
+    createdAt: new Date("2026-01-12T00:00:00.000Z"),
+  }),
+  // Newer than three of the six above, and still not part of the column: the
+  // showroom prints what can be bought, not everything the row holds.
+  car({
+    id: "car-reserved",
+    slug: "fiat-cronos-2022",
+    title: "Fiat Cronos 2022",
+    price: 26000000,
+    year: 2022,
+    kilometers: 45000,
+    status: "RESERVED",
+    images: ["fiat_cronos_1"],
+    createdAt: new Date("2026-01-25T00:00:00.000Z"),
+  }),
+  car({
+    id: "car-sold",
+    slug: "peugeot-208-2021",
+    title: "Peugeot 208 2021",
+    price: 22000000,
+    year: 2021,
+    kilometers: 91000,
+    status: "SOLD",
+    images: ["peugeot_208_1"],
+    createdAt: new Date("2026-01-22T00:00:00.000Z"),
+  }),
+];
+
+/** The three cards, as a reader of the page would find them. */
+function offerCards(): HTMLElement[] {
+  const offers = screen.getByRole("region", { name: "Ofertas de 0 km" });
+  return within(offers).getAllByRole("listitem");
+}
+
+describe("the showroom offer cards and stock column", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.getTenantSite.mockResolvedValue(site satisfies SiteDefinition);
+    state.getPublicCarsList.mockResolvedValue(ZERO_KM);
+    state.getPublicLatestCars.mockResolvedValue(STOCK_POOL);
+    state.getPublicCarsCount.mockResolvedValue(STOCK_POOL.length);
+  });
+
+  it("prints exactly three cards with the cheapest 0 km units, price and payment methods", async () => {
+    await renderLanding();
+
+    const cards = offerCards();
+    expect(cards).toHaveLength(3);
+
+    // Cheapest `0 km` first, so the row and the hero dots agree.
+    expect(
+      cards.map((card) => card.querySelector("h3")?.textContent ?? ""),
+    ).toEqual([
+      "Volkswagen Taos 2025",
+      "Chevrolet Tracker 2025",
+      "Volkswagen Amarok 2025",
+    ]);
+
+    const [taos, tracker] = cards;
+
+    // The figure is `formatPrice`'s, not a hand-built string. `es-AR` separates
+    // the sign from the amount with a no-break space; the DOM text the query
+    // sees is normalised to a plain one, so the expectation is too.
+    expect(
+      within(taos).getByText(formatPrice(39500000, "ARS").replace(/\s+/g, " ")),
+    ).toBeTruthy();
+    // `0 km` units say so, in the small label under the name: the distance from
+    // the row, the fuel and the gearbox from the project's own label maps.
+    expect(within(taos).getByText(/0 km · Nafta · Automático/)).toBeTruthy();
+
+    // The payment line names the methods this car accepts — the honest version
+    // of the artboard's monthly quota, which the schema has no field for.
+    expect(within(taos).getByText("Aceptamos contado y BNA+.")).toBeTruthy();
+    expect(
+      within(tracker).getByText(
+        "Aceptamos contado, BNA+ y tarjeta de crédito.",
+      ),
+    ).toBeTruthy();
+
+    // One filled action per card, and it opens that car under the dealership.
+    const action = within(taos).getByRole("link", { name: "Ver la unidad" });
+    expect(action.getAttribute("href")).toBe(
+      `/${TENANT}/autos/volkswagen-taos-2025`,
+    );
+    expect(action.className).toContain("bg-primary");
+  });
+
+  it("prints the six most recent available vehicles in the column", async () => {
+    await renderLanding();
+
+    const column = within(
+      screen.getByRole("complementary", {
+        name: "Los seis autos del playón",
+      }),
+    );
+    const vehicles = column.getAllByRole("listitem");
+    expect(vehicles).toHaveLength(6);
+
+    expect(
+      vehicles.map((vehicle) => vehicle.textContent?.trim() ?? ""),
+    ).toEqual([
+      "Volkswagen Amarok 2025",
+      "Chevrolet Tracker 2025",
+      "Volkswagen Taos 2025",
+      "Toyota Hilux 2022",
+      "Toyota Corolla Cross 2023",
+      "Ford Ranger 2021",
+    ]);
+
+    // A reserved or sold unit is newer than three of those six and stays out.
+    expect(column.queryByText("Fiat Cronos 2022")).toBeNull();
+    expect(column.queryByText("Peugeot 208 2021")).toBeNull();
+  });
+
+  it("tops the three cards up with the newest by year when 0 km stock is short", async () => {
+    state.getPublicCarsList.mockResolvedValue([ZERO_KM[1]]);
+
+    await renderLanding();
+
+    const names = offerCards().map(
+      (card) => card.querySelector("h3")?.textContent ?? "",
+    );
+
+    expect(names).toHaveLength(3);
+    expect(names[0]).toBe("Volkswagen Taos 2025");
+    // The fallback is the newest by year (two 2025 units), never an older unit
+    // and never a car the row does not hold.
+    expect(names.slice(1).sort()).toEqual([
+      "Chevrolet Tracker 2025",
+      "Volkswagen Amarok 2025",
+    ]);
+    expect(names).not.toContain("Toyota Hilux 2022");
+  });
+
+  it("renders nothing in either block when the inventory is empty", async () => {
+    state.getPublicCarsList.mockResolvedValue([]);
+    state.getPublicLatestCars.mockResolvedValue([]);
+    state.getPublicCarsCount.mockResolvedValue(0);
+
+    await renderLanding();
+
+    expect(
+      screen.queryByRole("region", { name: "Ofertas de 0 km" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("complementary", {
+        name: "Los seis autos del playón",
+      }),
+    ).toBeNull();
+  });
+
+  it("keeps the sections below the showroom exactly where they were", async () => {
+    await renderLanding();
+
+    expect(
+      screen.getByRole("heading", { name: "Por qué te conviene hacerlo acá" }),
+    ).toBeTruthy();
+    expect(screen.getByTestId("reviews-section")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", {
+        name: "Te esperamos con el salón abierto.",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole("contentinfo")).toBeTruthy();
   });
 });

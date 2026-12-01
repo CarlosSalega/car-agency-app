@@ -7,8 +7,10 @@ import { AppraisalSection } from "@/app/(landing)/components/AppraisalSection";
 import { PaymentRoutes } from "@/app/(landing)/components/PaymentRoutes";
 import { Salon } from "@/app/(landing)/components/Salon";
 import { WhyUs } from "@/app/(landing)/components/WhyUs";
+import { ShowroomCards } from "@/app/(landing)/components/ShowroomCards";
 import { ShowroomHeader } from "@/app/(landing)/components/ShowroomHeader";
 import { ShowroomHero } from "@/app/(landing)/components/ShowroomHero";
+import { ShowroomStock } from "@/app/(landing)/components/ShowroomStock";
 import Reviews from "@/app/(landing)/components/Reviews";
 import { WhatsAppFloatButton } from "@/app/(landing)/components/ui/WhatsAppFloatButton";
 import { getSession } from "@/lib/auth";
@@ -87,6 +89,13 @@ function selectFeatured(
     .sort(byNewestYearThenCreated);
 
   return [...zeroKm, ...newest].slice(0, FEATURED_COUNT);
+}
+
+function selectStock(latestCandidates: PublicCar[]): PublicCar[] {
+  return latestCandidates
+    .filter((car) => car.status === "AVAILABLE")
+    .sort(byNewestCreated)
+    .slice(0, STOCK_COUNT);
 }
 
 /**
@@ -185,6 +194,7 @@ export default async function TenantLandingPage({
   ]);
 
   const featured = selectFeatured(zeroKmCandidates, latestCars);
+  const stock = selectStock(latestCars);
 
   const landingJsonLd = withReviewStructuredData(dealerJsonLd(site), {
     summary: reviewSummary,
@@ -201,15 +211,24 @@ export default async function TenantLandingPage({
       />
       <ShowroomHeader site={site} />
       <main id="main-content">
+        {/* The artboard's board: three quarters of showroom on the left, the
+            index of six cars on the right. Below `lg` the two stack, because a
+            quarter of a phone is not a column. */}
         <div className="mx-auto w-full max-w-[1320px] px-4 pt-6 sm:px-7">
-          <ShowroomHero
-            cars={featured.map((car) => ({
-              id: car.id,
-              title: car.title,
-              imageKey: car.images[0] ?? null,
-            }))}
-            totalCars={totalCars}
-          />
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)] lg:items-start">
+            <div>
+              <ShowroomHero
+                cars={featured.map((car) => ({
+                  id: car.id,
+                  title: car.title,
+                  imageKey: car.images[0] ?? null,
+                }))}
+                totalCars={totalCars}
+              />
+              <ShowroomCards site={site} cars={featured} />
+            </div>
+            <ShowroomStock site={site} cars={stock} />
+          </div>
         </div>
         <WhyUs />
         <PaymentRoutes />
