@@ -9,7 +9,7 @@ import { AppraisalSection } from "@/app/(landing)/components/AppraisalSection";
 import { PaymentRoutes } from "@/app/(landing)/components/PaymentRoutes";
 import { Salon } from "@/app/(landing)/components/Salon";
 import { WhyUs } from "@/app/(landing)/components/WhyUs";
-import { SiteHeader } from "@/app/(landing)/components/SiteHeader";
+import { ShowroomHeader } from "@/app/(landing)/components/ShowroomHeader";
 import Reviews from "@/app/(landing)/components/Reviews";
 import { WhatsAppFloatButton } from "@/app/(landing)/components/ui/WhatsAppFloatButton";
 import { getSession } from "@/lib/auth";
@@ -119,7 +119,7 @@ export default async function TenantLandingPage({
           __html: JSON.stringify(landingJsonLd),
         }}
       />
-      <SiteHeader site={site} />
+      <ShowroomHeader site={site} />
       <main id="main-content">
         <Hero site={site} totalCars={totalCars} />
         <LatestArrivals site={site} cars={cars} totalCars={totalCars} />

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -11,10 +11,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * build-time `activeSite`, and never whatever the database happened to hold for
  * the neighbour.
  *
- * The sections themselves are rendered here (Hero, LatestArrivals, Footer…), but
- * the reviews section is not: it is an async server component, and this suite
- * renders in jsdom. Its own read is asserted separately in
+ * The sections themselves are rendered here (ShowroomHeader, ShowroomHero,
+ * ShowroomCards, ShowroomStock, WhyUs, Salon, Footer…), but the reviews section
+ * is not: it is an async server component, and this suite renders in jsdom. Its
+ * own read is asserted separately in
  * `src/app/(landing)/components/__tests__/reviews-section.test.tsx`.
+ *
+ * Since T8 the top of the page is the showroom: a home-only header with the four
+ * contact units and the eight-item navigation, the hero with the claim printed
+ * over the photo and its three dots, the row of three offer cards and the
+ * six-vehicle column. Those four blocks read the tenant row and the tenant's own
+ * inventory, which is what their describe blocks below pin: no literal, no
+ * neighbour's number, and no invented car when the read comes back empty.
  */
 
 const state = vi.hoisted(() => ({
@@ -80,7 +88,15 @@ const site = tenantSite({
   logoPath: null,
   brand: null,
   brandForeground: null,
-  hours: null,
+  // Real structured hours, so the header's fourth unit is asserted against the
+  // data the row holds instead of against a hardcoded line.
+  hours: [
+    {
+      days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      opens: "09:00",
+      closes: "18:00",
+    },
+  ],
   geoLat: null,
   geoLng: null,
   mapsUrl: null,
@@ -189,7 +205,95 @@ describe("the dealership home at /{slug}", () => {
   it("renders the dealership's own name, not another business's", async () => {
     await renderLanding();
 
-    expect(screen.getAllByText(/Autos del Sur/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "Autos del Sur" })).toBeTruthy();
     expect(screen.queryByText(demo.identity.name)).toBeNull();
+  });
+});
+
+/**
+ * Slice 1 of T8: the home's own header block.
+ *
+ * The artboard puts an oversized two-line wordmark beside four quick-contact
+ * units and over an eight-item navigation row. What is worth pinning is that all
+ * three read the tenant row: the two lines are that name, the units are that
+ * phone, that address and those hours, and the navigation links only the
+ * destinations this product actually has.
+ */
+describe("the showroom header", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.getTenantSite.mockResolvedValue(site satisfies SiteDefinition);
+  });
+
+  it("prints the dealership's name as a two-line wordmark", async () => {
+    await renderLanding();
+
+    const header = screen.getByRole("banner");
+    const mark = within(header).getByRole("link", { name: "Autos del Sur" });
+    expect(mark.getAttribute("href")).toBe(`/${TENANT}`);
+
+    const lines = [...mark.querySelectorAll("span")].map(
+      (line) => line.textContent,
+    );
+    expect(lines).toEqual(["Autos", "del Sur"]);
+  });
+
+  it("fills the four contact units with the row's own phone, address and hours", async () => {
+    await renderLanding();
+
+    // Scoped to the header: the salon below prints the same number and the same
+    // hours, and it must keep doing so — this slice only owns the top block.
+    const header = within(screen.getByRole("banner"));
+
+    // Ventas, Service and Repuestos: the one published number, three times, each
+    // dialling the row's `tel:` href — never a second number the schema lacks.
+    const dialable = header.getAllByRole("link", {
+      name: "+54 9 112 345 6789",
+    });
+    expect(dialable).toHaveLength(3);
+    for (const link of dialable) {
+      expect(link.getAttribute("href")).toBe("tel:+5491123456789");
+    }
+
+    // Cómo llegar: the street line from the row, opening the maps URL, with the
+    // hours `readHours`/`formatHours` derived from the structured column.
+    const address = header.getByRole("link", {
+      name: "San Martín 100, Santa Fe",
+    });
+    expect(address.getAttribute("href")).toBe(
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+        "San Martín 100, Santa Fe",
+      )}`,
+    );
+    expect(header.getByText("Lun a Vie 9–18 hs")).toBeTruthy();
+  });
+
+  it("links the destinations it has and stays text where there is no page", async () => {
+    await renderLanding();
+
+    const nav = screen.getByRole("navigation", { name: "Principal" });
+    const items = within(nav).getAllByRole("listitem");
+    expect(items).toHaveLength(8);
+
+    // The two routes leave the document through `sitePath`, so both carry the
+    // dealership's own prefix; the three anchors are sections of this page.
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([
+      `/${TENANT}`,
+      "#ofertas",
+      "#playon",
+      `/${TENANT}/catalogo`,
+      "#pago",
+    ]);
+
+    // Service, Repuestos and Nosotros have no page in this product: they read as
+    // secondary text, so nobody can click a dead end.
+    for (const label of ["Service", "Repuestos", "Nosotros"]) {
+      expect(within(nav).queryByRole("link", { name: label })).toBeNull();
+      expect(within(nav).getByText(label)).toBeTruthy();
+    }
   });
 });
