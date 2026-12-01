@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
 
-import { headerContent } from "@/data/header";
-import { activeSite } from "@/site/active";
+import { ProductPlate } from "@/components/product/product-plate";
 
 /**
  * Shell for the pages that must be reachable **before** a session exists:
@@ -28,21 +25,13 @@ export default function AuthLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // Auth screens have no tenant: the plate is the product's own demo pack.
-  const { logo } = headerContent(activeSite);
-
+  // Auth screens belong to the product, not to a dealership: the plate is the
+  // product's text wordmark. A dealership pack asset here would put one
+  // dealership's logo on a surface where the visitor has not chosen any yet.
   return (
     <div className="bg-background flex min-h-dvh items-center justify-center p-4">
       <div className="flex w-full max-w-md flex-col items-center space-y-8">
-        <Link href="/" className="inline-flex items-center gap-2">
-          <Image
-            src={logo.src}
-            alt={logo.alt}
-            width={logo.width}
-            height={logo.height}
-            className="size-16"
-          />
-        </Link>
+        <ProductPlate />
 
         {children}
       </div>

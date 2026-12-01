@@ -3,7 +3,20 @@
 import { useEffect, useReducer } from "react";
 import Link from "next/link";
 
-import { activeSite } from "@/site/active";
+/**
+ * The 404, product surface (S7/T7).
+ *
+ * It used to print `activeSite.identity.name` — the demo client — above the 404,
+ * so every unknown URL in the domain announced a business. That is wrong twice:
+ * the domain belongs to the product since S7, and this is also the page a
+ * `/{slug}` that names no dealership renders, where naming *any* dealership is
+ * the defect the white-label seam existed to prevent.
+ *
+ * One call to action, to `/`. The second link used to point at `/vehiculos`, the
+ * dealership-era catalog that no longer routes: a 404 that leads to another 404
+ * is worse than no link. `/` is the product home, and from there the visitor can
+ * reach every dealership's site.
+ */
 
 const GLITCH_CHARS = "!@#$%&*404";
 const LABEL = "PÁGINA NO ENCONTRADA";
@@ -99,7 +112,7 @@ export default function NotFound() {
         }}
       >
         <span
-          className={`text-[28vw] leading-none font-black tracking-tighter text-white/3 uppercase italic transition-all duration-700 ${
+          className={`text-[28vw] leading-none font-black tracking-tighter text-white/3 uppercase italic transition-[transform,opacity] duration-700 motion-reduce:transition-none ${
             mounted ? "scale-100 opacity-100" : "scale-95 opacity-0"
           }`}
         >
@@ -141,24 +154,16 @@ export default function NotFound() {
       />
 
       <div className="relative z-20 px-4 text-center">
-        <span
-          className={`text-muted-foreground mb-4 block text-base font-bold tracking-[0.3em] uppercase transition-all duration-700 ${
-            mounted ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
-          }`}
-        >
-          {activeSite.identity.name}
-        </span>
-
         <h1
-          className={`mb-3 text-8xl leading-none font-black tracking-tighter text-white uppercase italic transition-all delay-100 duration-700 md:text-[10rem] ${
+          className={`mb-3 text-8xl leading-none font-black tracking-tighter text-white uppercase italic transition-[transform,opacity] delay-100 duration-700 motion-reduce:transition-none md:text-[10rem] ${
             mounted ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
           }`}
         >
-          4<span className="text-brand">0</span>4
+          4<span className="text-primary">0</span>4
         </h1>
 
         <p
-          className={`text-muted-foreground mb-3 text-sm font-bold tracking-[0.25em] uppercase transition-all delay-200 duration-700 ${
+          className={`text-muted-foreground mb-3 text-sm font-bold tracking-[0.25em] uppercase transition-[transform,opacity] delay-200 duration-700 motion-reduce:transition-none ${
             mounted ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
           }`}
           style={{ minHeight: "1.5em" }}
@@ -167,30 +172,23 @@ export default function NotFound() {
         </p>
 
         <p
-          className={`text-subtle-foreground mx-auto mb-10 max-w-md text-lg transition-all delay-300 duration-700 ${
+          className={`text-subtle-foreground mx-auto mb-10 max-w-md text-lg transition-[transform,opacity] delay-300 duration-700 motion-reduce:transition-none ${
             mounted ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
           }`}
         >
-          La página que buscás no existe o fue removida. Volvé al inicio y
-          encontrá tu próximo auto.
+          La página que buscás no existe o fue removida.
         </p>
 
         <div
-          className={`mx-auto flex min-w-70 flex-col justify-center gap-4 px-4 transition-all delay-500 duration-700 md:w-full md:flex-row ${
+          className={`mx-auto flex min-w-70 flex-col justify-center gap-4 px-4 transition-[transform,opacity] delay-500 duration-700 motion-reduce:transition-none md:w-full md:flex-row ${
             mounted ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
           }`}
         >
           <Link
             href="/"
-            className="bg-primary text-primary-foreground hover:bg-primary/90 w-full rounded-lg px-10 py-4 text-sm font-bold tracking-widest uppercase transition-all hover:scale-105 active:scale-95 md:w-auto"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 w-full rounded-lg px-10 py-4 text-sm font-bold tracking-widest uppercase transition-[transform] hover:scale-105 active:scale-95 motion-reduce:transition-none md:w-auto"
           >
             Volver al inicio
-          </Link>
-          <Link
-            href="/vehiculos"
-            className="w-full rounded-lg border border-white/20 bg-white/10 px-10 py-4 text-sm font-bold tracking-widest text-white uppercase backdrop-blur-md transition-all hover:scale-105 hover:bg-white/20 active:scale-95 md:w-auto"
-          >
-            Ver vehículos
           </Link>
         </div>
       </div>

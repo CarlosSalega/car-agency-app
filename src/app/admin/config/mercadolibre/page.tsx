@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -198,9 +199,9 @@ export default async function MeliConfigPage({
                 </p>
                 <Button
                   render={
-                    <a href="/api/integrations/mercadolibre/authorize">
+                    <Link href="/api/integrations/mercadolibre/authorize">
                       Vincular cuenta
-                    </a>
+                    </Link>
                   }
                 />
               </>

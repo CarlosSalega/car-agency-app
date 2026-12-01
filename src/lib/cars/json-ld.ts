@@ -63,6 +63,15 @@ export interface JsonLdCar {
 export interface CarJsonLdOptions {
   /** Origin without a trailing slash, e.g. `https://example.com`. */
   siteUrl: string;
+  /**
+   * The dealership's URL prefix (`/{tenant}`, S3), e.g. `/autos-sur`.
+   *
+   * A car's canonical URL is `/{tenant}/autos/{slug}`: since T7 the item page
+   * lives inside the dealership that published it, and the markup has to say so.
+   * Declaring the dealer page as canonical while the visitable page is one level
+   * deeper is how structured data ends up pointing at a route nobody serves.
+   */
+  basePath: string;
   dealerName: string;
   /** Builds an absolute URL for a stored image key. */
   imageUrl: (key: string) => string;
@@ -84,9 +93,11 @@ function absolute(siteUrl: string, path: string): string {
 
 export function buildCarJsonLd(
   car: JsonLdCar,
-  { siteUrl, dealerName, imageUrl, fallbackImageUrl }: CarJsonLdOptions,
+  options: CarJsonLdOptions,
 ): Record<string, unknown> {
-  const url = absolute(siteUrl, `/autos/${car.slug}`);
+  const { siteUrl, basePath, dealerName, imageUrl, fallbackImageUrl } = options;
+  const prefix = basePath.replace(/\/$/, "");
+  const url = absolute(siteUrl, `${prefix}/autos/${car.slug}`);
   const condition = conditionFor(car.kilometers);
   const images =
     car.images.length > 0

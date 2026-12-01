@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { LoginForm } from "@/components/login-form";
-import { headerContent } from "@/data/header";
-import { activeSite } from "@/site/active";
+import { ProductPlate } from "@/components/product/product-plate";
 import { getSession } from "@/lib/auth";
 
 export const metadata: Metadata = {
@@ -22,22 +19,13 @@ export default async function LoginPage() {
     redirect("/admin");
   }
 
-  // The admin is not tenant-scoped yet (T6): the plate it shows is the
-  // product's own demo pack.
-  const { logo } = headerContent(activeSite);
-
+  // The login belongs to the product, not to a dealership: the plate is the
+  // product's text wordmark (the demo pack's wordmark is a 179×19 strip that
+  // distorts in any square container, and it is some dealership's brand).
   return (
     <div className="bg-background flex min-h-dvh items-center justify-center p-4">
       <div className="flex w-full max-w-md flex-col items-center space-y-8">
-        <Link href="/" className="inline-flex items-center gap-2">
-          <Image
-            src={logo.src}
-            alt={logo.alt}
-            width={logo.width}
-            height={logo.height}
-            className="size-16"
-          />
-        </Link>
+        <ProductPlate />
 
         <LoginForm />
       </div>

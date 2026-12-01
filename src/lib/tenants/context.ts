@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 /**
  * Which dealership a request may read and write (S5, T6).
  *
- * Until now every tenant-owned row was stamped by `active-tenant.ts`, which
+ * Until now every tenant-owned row was stamped by a transitional resolver that
  * returned *the* tenant in the database. That was a placeholder with one
  * dealership; with a session-scoped panel the tenant is a fact about the caller,
  * and this module is the one place that decides it.

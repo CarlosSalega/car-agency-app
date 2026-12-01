@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import type { CSSProperties } from "react";
 
 import { buildSiteMetadata } from "@/site/contract";

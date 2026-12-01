@@ -7,7 +7,12 @@ import {
 } from "../lead";
 
 // Neutral fixture values: the shape is what the schema is about, not the digits.
-const valid = { name: "Ana Pérez", phone: "351 555 0123", consent: true };
+const valid = {
+  name: "Ana Pérez",
+  phone: "351 555 0123",
+  tenantSlug: "autos-demo",
+  consent: true,
+};
 
 function errorsFor(payload: unknown) {
   const parsed = leadSubmitSchema.safeParse(payload);
