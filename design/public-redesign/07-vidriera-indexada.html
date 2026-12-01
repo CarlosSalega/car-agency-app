@@ -1,0 +1,1469 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Autos Demo — Dieciocho autos, con su índice al costado</title>
+    <style>
+      /* ─────────────────────────────────────────────────────────────
+         Direction: The pinned poster (seed 763112464, dealt 2026-11-30).
+         Proportions kept from the sheet: one ground, one ink, one
+         accent, flat fields. Colours taken from the subject instead of
+         the dealt oxblood/grey, because oxblood on grey says nothing
+         about a car lot, and the accent is the tenant's --brand (S5).
+         Face: General Sans approximated by the system grotesk, since an
+         artboard may not load a remote font.
+         The band holds while one car per screen passes under it; each
+         panel is exactly one screen, so the run never drifts against
+         the viewport.
+
+         07 extends 05 with the three jobs the owner's reference capture
+         has and 05 lacked, in the same language:
+         1. a contact strip above the band, one line of real facts that
+            scrolls away while the band holds;
+         2. an index rail beside the run from 1100px up, the six featured
+            cars as buttons, the one in view marked by weight and colour;
+         3. a buying argument per car, its real payment methods, and its
+            two actions.
+         Same tokens, same band, same six panels, same table, same visit
+         section, same footer: the structure is the new thing, not the
+         skin.
+         ───────────────────────────────────────────────────────────── */
+      :root {
+        --ground: #14161a;
+        --panel: #1b1e23;
+        --ink: #f2f2ef;
+        --ink-2: #a9adb4;
+        --brand: #1d4ed8;
+        --brand-ink: #ffffff;
+        --gutter: 32px;
+        --band: 116px;
+        --rail: 264px;
+        /* the contact strip: one line of facts plus its padding, and the
+           height the first panel hands back so the run still ends on the fold */
+        --strip: 53px;
+        --face: "Helvetica Neue", Helvetica, Arial, "Segoe UI", Roboto, system-ui, sans-serif;
+        --step-small: 1rem;
+        --step-body: 1.0625rem;
+        --step-lead: 1.125rem;
+        --step-cap: clamp(1.5rem, 2.2vw, 2rem);
+        --step-head: clamp(2rem, 1.4rem + 2.6vw, 3.5rem);
+        --step-poster: clamp(2.5rem, 6.6vw, 6rem);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        color-scheme: dark;
+      }
+
+      body {
+        margin: 0;
+        background: var(--ground);
+        color: var(--ink);
+        font-family: var(--face);
+        font-size: var(--step-body);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      a {
+        color: inherit;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.22em;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 3px;
+        border-radius: 1px;
+      }
+
+      h1,
+      h2,
+      p,
+      figure,
+      table {
+        margin: 0;
+      }
+
+      .wrap {
+        padding: 0 var(--gutter);
+      }
+
+      /* ── the contact strip: the three facts a buyer wants first ──
+         One line at body-small, sentence case, no icons and nothing
+         rounded. It sits above the band, in the page's flow, so it
+         scrolls away while the band is the only thing that holds. */
+      .contact-strip {
+        padding: 15px var(--gutter) 14px;
+        font-size: var(--step-small);
+        line-height: 1.5;
+        color: var(--ink-2);
+      }
+
+      .contact-strip .fact + .fact::before {
+        content: " · ";
+      }
+
+      /* ── the band: wordmark, plain links, the live filter, one action ──
+         It stays under the height a pinned bar may keep, so the run
+         reads as a running head and never as a poster over the cars. */
+      .pinned {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        height: var(--band);
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px 26px;
+        padding: 0 var(--gutter);
+        background: var(--ground);
+        pointer-events: none;
+      }
+
+      /* A neutral scrim closes the band over the photographs that pass
+         beneath it, the one gradient the house rules allow. */
+      .pinned::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: calc(var(--band) + 22px);
+        background: linear-gradient(to bottom, var(--ground) 72%, transparent); /* taste-skill-ignore */
+        z-index: -1;
+      }
+
+      .pinned > * {
+        pointer-events: auto;
+      }
+
+      .wordmark {
+        font-size: 1.125rem;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .band-nav {
+        display: flex;
+        gap: 22px;
+        font-size: var(--step-small);
+      }
+
+      .band-nav a {
+        text-decoration: none;
+        color: var(--ink-2);
+      }
+
+      .band-nav a:hover,
+      .band-nav a:focus-visible {
+        color: var(--ink);
+        text-decoration: underline;
+      }
+
+      .action {
+        display: inline-block;
+        padding: 11px 18px;
+        background: var(--brand);
+        color: var(--brand-ink);
+        font-size: var(--step-small);
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: transform 120ms ease, background-color 120ms ease;
+      }
+
+      .action:hover {
+        background: color-mix(in srgb, var(--brand) 86%, var(--ink));
+      }
+
+      .action:active {
+        transform: translateY(1px);
+      }
+
+      .action-short {
+        display: none;
+      }
+
+      .filter {
+        margin-left: auto;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .filter button {
+        font: inherit;
+        font-size: var(--step-small);
+        letter-spacing: 0.01em;
+        color: var(--ink);
+        background: var(--panel);
+        border: 0;
+        border-radius: 999px;
+        padding: 9px 16px;
+        cursor: pointer;
+        transition: background-color 140ms ease, color 140ms ease, transform 120ms ease;
+      }
+
+      .filter button:hover {
+        background: color-mix(in srgb, var(--panel) 80%, var(--ink));
+      }
+
+      .filter button:active {
+        transform: translateY(1px);
+      }
+
+      .filter button[aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--ground);
+      }
+
+      .filter .n {
+        font-variant-numeric: tabular-nums;
+        color: color-mix(in srgb, currentColor 62%, transparent);
+        margin-left: 6px;
+      }
+
+      .count {
+        font-size: var(--step-small);
+        color: var(--ink-2);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      /* ── the run: one car per screen, and from 1100px up the index
+             rail beside it, so the volume of the stock reads as a list
+             while the cars pass. ─────────────────────────────────── */
+      .vista {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--rail);
+        column-gap: var(--gutter);
+        margin-top: calc(-1 * var(--band));
+      }
+
+      .panels {
+        position: relative;
+        z-index: 1;
+      }
+
+      .panel {
+        height: 100svh;
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        column-gap: var(--gutter);
+        row-gap: 26px;
+        padding: calc(var(--band) + 24px) var(--gutter) 46px;
+      }
+
+      .panel[hidden] {
+        display: none;
+      }
+
+      /* The first screen holds the strip, the band and the first car, so
+         the first panel hands the strip back its height: every screen
+         after it still lands on the fold, and the run ends where it
+         would have without the strip. */
+      .panel:first-of-type {
+        height: calc(100svh - var(--strip));
+      }
+
+      .head {
+        grid-column: 1 / span 6;
+        grid-row: 1;
+        display: grid;
+        gap: 16px;
+        align-content: start;
+      }
+
+      .poster-title {
+        font-size: var(--step-poster);
+        line-height: 0.9;
+        letter-spacing: -0.035em;
+        font-weight: 700;
+      }
+
+      .poster-lead {
+        max-width: 34ch;
+        font-size: var(--step-lead);
+        color: var(--ink-2);
+        padding-bottom: 6px;
+      }
+
+      .frame {
+        grid-column: 7 / span 6;
+        grid-row: 1 / -1;
+        height: 100%;
+        width: 100%;
+        justify-self: stretch;
+        align-self: stretch;
+        overflow: hidden;
+        background: var(--panel);
+      }
+
+      .panel:nth-of-type(even) .frame {
+        grid-column: 1 / span 6;
+        grid-row: 1 / -1;
+        justify-self: start;
+      }
+
+      .frame img {
+        transform: scale(1.02);
+        animation: drift 18s ease-in-out infinite alternate;
+      }
+
+      .panel:nth-of-type(even) .frame img {
+        animation-delay: -6s;
+      }
+
+      @keyframes drift {
+        from {
+          transform: scale(1.02) translate3d(0, 0, 0);
+        }
+        to {
+          transform: scale(1.08) translate3d(0, -1.5%, 0);
+        }
+      }
+
+      .panel figcaption {
+        grid-column: 1 / span 5;
+        grid-row: 2;
+        align-self: stretch;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 20px;
+        padding: 2px 0 6px;
+      }
+
+      .panel:nth-of-type(even) figcaption {
+        grid-column: 8 / span 5;
+      }
+
+      .cap-name {
+        font-size: var(--step-cap);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.05;
+        max-width: 14ch;
+      }
+
+      .cap-rest {
+        display: grid;
+        gap: 8px;
+        justify-items: start;
+        font-size: var(--step-small);
+      }
+
+      .cap-meta {
+        color: var(--ink-2);
+      }
+
+      .cap-price {
+        font-size: 1.25rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+      }
+
+      .cap-link {
+        color: var(--ink-2);
+        text-decoration: none;
+      }
+
+      .cap-link:hover,
+      .cap-link:focus-visible {
+        color: var(--ink);
+        text-decoration: underline;
+      }
+
+      /* the buying argument: how this car can be paid for, then the two
+         things a visitor can do about it */
+      .cap-pay {
+        color: var(--ink);
+      }
+
+      .cap-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 6px 20px;
+        padding-top: 2px;
+      }
+
+      .cap-consultar {
+        color: var(--ink);
+        font-weight: 700;
+      }
+
+      /* ── the index rail: the same six cars as a list ──────────────
+         Sticky in the right column, under the band, while the panels
+         pass on the left. The row in view is marked by weight and
+         colour only: no border, no shadow, no pill. */
+      .rail {
+        position: sticky;
+        top: calc(var(--band) + 32px);
+        /* above the band's scrim, which reaches 22px past the band and
+           would otherwise swallow the rail's own head on the first screen */
+        z-index: 4;
+        align-self: start;
+        padding: 0 var(--gutter) 24px 0;
+      }
+
+      .rail-title {
+        font-size: var(--step-small);
+        color: var(--ink-2);
+        padding-bottom: 12px;
+      }
+
+      .rail-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 4px;
+      }
+
+      .rail-row {
+        font: inherit;
+        font-size: 1rem;
+        text-align: left;
+        width: 100%;
+        display: grid;
+        grid-template-columns: 88px minmax(0, 1fr);
+        gap: 14px;
+        align-items: center;
+        padding: 6px 0;
+        background: none;
+        border: 0;
+        color: var(--ink-2);
+        cursor: pointer;
+        transition: color 140ms ease;
+      }
+
+      .rail-row:hover,
+      .rail-row:focus-visible {
+        color: var(--ink);
+      }
+
+      .rail-thumb {
+        display: block;
+        width: 88px;
+        aspect-ratio: 4 / 3;
+        overflow: hidden;
+        background: var(--panel);
+      }
+
+      .rail-body {
+        display: grid;
+        gap: 3px;
+      }
+
+      .rail-name {
+        line-height: 1.25;
+      }
+
+      .rail-price {
+        font-size: 0.9375rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .rail-row[aria-current="true"] {
+        color: var(--ink);
+      }
+
+      .rail-row[aria-current="true"] .rail-name {
+        font-weight: 700;
+      }
+
+      /* ── released into flowing sections ─────────────────────────── */
+      .rest {
+        padding-top: 84px;
+        padding-bottom: 20px;
+      }
+
+      .rest-head {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 16px var(--gutter);
+        align-items: start;
+      }
+
+      .rest-head h2 {
+        grid-column: 1 / span 6;
+        font-size: var(--step-head);
+        line-height: 1;
+        letter-spacing: -0.03em;
+        font-weight: 700;
+        max-width: 16ch;
+      }
+
+      .rest-head p {
+        grid-column: 8 / span 5;
+        color: var(--ink);
+        padding-top: 8px;
+      }
+
+      table {
+        width: 100%;
+        margin-top: 36px;
+        border-collapse: collapse;
+        font-size: var(--step-body);
+      }
+
+      caption {
+        text-align: left;
+        color: var(--ink-2);
+        font-size: var(--step-small);
+        padding-bottom: 12px;
+      }
+
+      th,
+      td {
+        text-align: left;
+        padding: 13px 12px 13px 0;
+        border-bottom: 1px solid #2a2e34;
+        font-variant-numeric: tabular-nums;
+      }
+
+      thead th {
+        font-size: var(--step-small);
+        font-weight: 400;
+        color: var(--ink-2);
+      }
+
+      tbody td:first-child {
+        font-weight: 700;
+      }
+
+      td.num,
+      th.num {
+        text-align: right;
+        padding-right: 0;
+      }
+
+      tbody tr:hover {
+        background: var(--panel);
+      }
+
+      .visit {
+        padding-top: 96px;
+        padding-bottom: 96px;
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 40px var(--gutter);
+        align-items: end;
+      }
+
+      .visit-media {
+        grid-column: 1 / span 7;
+        aspect-ratio: 16 / 11;
+        overflow: hidden;
+        position: relative;
+      }
+
+      .visit-media::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        /* A neutral scrim under the caption, the one gradient the house rules allow. */
+        background: linear-gradient(to top, rgb(20 22 26 / 55%), transparent 60%); /* taste-skill-ignore */
+      }
+
+      .visit-card {
+        grid-column: 8 / span 5;
+        background: var(--panel);
+        padding: 34px;
+        display: grid;
+        gap: 22px;
+      }
+
+      .visit-card h2 {
+        font-size: 1.25rem;
+        line-height: 1.15;
+      }
+
+      .visit-list {
+        display: grid;
+        gap: 14px;
+        font-size: var(--step-small);
+        color: var(--ink-2);
+      }
+
+      .visit-list strong {
+        display: block;
+        color: var(--ink);
+        font-weight: 700;
+      }
+
+      .visit-card .action {
+        justify-self: start;
+      }
+
+      footer {
+        background: var(--panel);
+        padding: 72px var(--gutter) 48px;
+      }
+
+      .foot-name {
+        font-size: clamp(2.5rem, 9vw, 8rem);
+        line-height: 0.85;
+        letter-spacing: -0.04em;
+        font-weight: 700;
+      }
+
+      .foot-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 32px;
+        margin-top: 44px;
+        font-size: var(--step-small);
+        color: var(--ink-2);
+      }
+
+      .foot-grid strong {
+        display: block;
+        color: var(--ink);
+      }
+
+      .foot-note {
+        margin-top: 40px;
+        font-size: var(--step-small);
+        color: var(--ink-2);
+      }
+
+      /* ── entrance ──────────────────────────────────────────────── */
+      .reveal {
+        opacity: 0;
+        transform: translateY(22px);
+        transition: opacity 620ms ease, transform 620ms ease;
+      }
+
+      .reveal.is-in {
+        opacity: 1;
+        transform: none;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+
+        .reveal {
+          opacity: 1;
+          transform: none;
+        }
+
+        .frame img {
+          transform: none;
+        }
+      }
+
+      @media (max-width: 1180px) {
+        .band-nav {
+          display: none;
+        }
+      }
+
+      /* ── the strip takes a second line before the gutter narrows ── */
+      @media (max-width: 1060px) {
+        :root {
+          --strip: 77px;
+        }
+      }
+
+      /* ── under 1100px the rail leaves the column and closes the run ──
+         The same six rows, in the flow after the panels and before the
+         table: no sticky, no sideways scrolling. */
+      @media (max-width: 1099px) {
+        .vista {
+          display: block;
+        }
+
+        .rail {
+          position: static;
+          padding: 56px var(--gutter) 0;
+        }
+
+        .rail-row {
+          max-width: 420px;
+        }
+      }
+
+      /* ── phone and tablet: its own composition ─────────────────── */
+      @media (max-width: 900px) {
+        :root {
+          --gutter: 20px;
+          --band: 120px;
+          /* the strip needs two lines once the gutter narrows */
+          --strip: 72px;
+        }
+
+        .pinned {
+          display: grid;
+          grid-template-columns: 1fr auto;
+          grid-template-areas:
+            "mark action"
+            "filter filter"
+            "count count";
+          align-content: center;
+          align-items: center;
+          gap: 6px 14px;
+        }
+
+        .wordmark {
+          grid-area: mark;
+        }
+
+        .filter {
+          grid-area: filter;
+          margin-left: 0;
+        }
+
+        .count {
+          grid-area: count;
+          font-size: 0.8125rem;
+        }
+
+        .action {
+          grid-area: action;
+          justify-self: end;
+          padding: 9px 14px;
+        }
+
+        .action-long {
+          display: none;
+        }
+
+        .action-short {
+          display: inline;
+        }
+
+        .panel {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto minmax(0, 1fr) auto;
+          row-gap: 14px;
+          padding: calc(var(--band) + 16px) var(--gutter) 28px;
+        }
+
+        .head,
+        .panel .frame,
+        .panel:nth-of-type(even) .frame,
+        .panel figcaption,
+        .panel:nth-of-type(even) figcaption {
+          grid-column: 1;
+          justify-self: stretch;
+        }
+
+        .head {
+          grid-row: 1;
+          display: block;
+        }
+
+        .poster-lead {
+          max-width: none;
+          padding: 10px 0 0;
+        }
+
+        .frame {
+          grid-row: 2;
+          width: 100%;
+        }
+
+        .panel:nth-of-type(even) .frame {
+          grid-row: 2;
+        }
+
+        .panel figcaption {
+          grid-row: 3;
+          align-self: end;
+          gap: 12px;
+          padding: 0;
+        }
+
+        .cap-name {
+          max-width: none;
+          font-size: 1.25rem;
+        }
+
+        .cap-rest {
+          gap: 6px;
+        }
+
+        .contact-strip {
+          padding: 12px var(--gutter);
+        }
+
+        .rail {
+          padding-top: 44px;
+        }
+
+        .rest {
+          padding-top: 76px;
+        }
+
+        .rest-head {
+          grid-template-columns: 1fr;
+        }
+
+        .rest-head h2,
+        .rest-head p {
+          grid-column: 1;
+          max-width: none;
+        }
+
+        .rest-head p {
+          padding-top: 0;
+        }
+
+        /* The table keeps every value and turns each row into a record. */
+        table {
+          margin-top: 30px;
+        }
+
+        thead {
+          display: none;
+        }
+
+        tbody tr {
+          display: grid;
+          grid-template-columns: auto auto 1fr auto;
+          column-gap: 10px;
+          row-gap: 4px;
+          align-items: baseline;
+          padding: 14px 0;
+          border-bottom: 1px solid #2a2e34;
+        }
+
+        tbody td {
+          padding: 0;
+          border: 0;
+          font-size: 0.9375rem;
+        }
+
+        tbody td:first-child {
+          grid-column: 1 / span 3;
+          font-size: 1rem;
+        }
+
+        tbody td.num {
+          grid-column: 4;
+          grid-row: 1;
+        }
+
+        tbody td:nth-child(2),
+        tbody td:nth-child(3),
+        tbody td:nth-child(4) {
+          grid-row: 2;
+        }
+
+        .visit {
+          grid-template-columns: 1fr;
+          padding: 84px 0 72px;
+        }
+
+        .visit-media,
+        .visit-card {
+          grid-column: 1;
+        }
+
+        .foot-grid {
+          grid-template-columns: 1fr;
+          gap: 22px;
+        }
+      }
+
+      /* On a narrow phone the strip wraps to three lines, one fact each. */
+      @media (max-width: 580px) {
+        :root {
+          --strip: 96px;
+        }
+
+        .contact-strip .fact {
+          display: block;
+        }
+
+        .contact-strip .fact + .fact::before {
+          content: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- the pinned poster: the band holds, one car per screen changes -->
+      <section class="poster" id="poster" aria-labelledby="poster-title">
+        <!-- the three facts a buyer wants first, in one line: it scrolls
+             away while the band is the only thing that holds -->
+        <p class="contact-strip">
+          <span class="fact">Ventas y usados: WhatsApp +54 9 000 000 0000</span>
+          <span class="fact">Calle de Ejemplo 123, Ciudad de Ejemplo</span>
+          <span class="fact">Lunes a viernes de 9 a 18, sábados de 9 a 13</span>
+        </p>
+
+        <div class="pinned">
+          <a class="wordmark" href="#poster">Autos Demo</a>
+          <nav class="band-nav" aria-label="Principal">
+            <a href="#poster">Stock</a>
+            <a href="#resto">Precios</a>
+            <a href="#visita">Visitanos</a>
+          </nav>
+          <div class="filter" role="group" aria-label="Filtrar por carrocería">
+            <button type="button" data-body="all" aria-pressed="true">
+              Todos<span class="n">6</span>
+            </button>
+            <button type="button" data-body="suv" aria-pressed="false">
+              SUV<span class="n">3</span>
+            </button>
+            <button type="button" data-body="pickup" aria-pressed="false">
+              Pick-up<span class="n">3</span>
+            </button>
+          </div>
+          <p class="count" role="status" aria-live="polite">6 de 18 en pantalla</p>
+          <a class="action" href="https://wa.me/5490000000000">
+            <span class="action-long">Consultar por WhatsApp</span>
+            <span class="action-short">WhatsApp</span>
+          </a>
+        </div>
+
+        <div class="vista">
+          <div class="panels" id="panels">
+            <figure class="panel" id="auto-taos" data-body="suv">
+              <div class="head">
+                <h1 class="poster-title reveal" id="poster-title">Dieciocho autos</h1>
+                <p class="poster-lead reveal">
+                  Usados y 0 km con precio final y transferencia incluida, en el playón de Autos Demo,
+                  Ciudad de Ejemplo.
+                </p>
+              </div>
+              <div class="frame reveal">
+                <img
+                  src="assets/volkswagen_taos_2025_1.webp"
+                  alt="Volkswagen Taos 2025 gris, de frente, estacionada en el playón"
+                />
+              </div>
+              <figcaption class="reveal">
+                <span class="cap-name">Volkswagen Taos 2025</span>
+                <span class="cap-rest">
+                  <span class="cap-meta">0 km · Nafta · Automática</span>
+                  <span class="cap-price">$ 39.500.000</span>
+                  <span class="cap-pay">Aceptamos contado y BNA Más.</span>
+                  <span class="cap-actions">
+                    <a class="cap-link" href="#resto">Ver la ficha</a>
+                    <a class="cap-link cap-consultar" href="https://wa.me/5490000000000"
+                      >Consultar</a
+                    >
+                  </span>
+                </span>
+              </figcaption>
+            </figure>
+
+            <figure class="panel" id="auto-amarok" data-body="pickup">
+              <div class="frame reveal">
+                <img
+                  src="assets/volkswagen_amarok_2025_2.webp"
+                  alt="Volkswagen Amarok 2025, en el playón"
+                />
+              </div>
+              <figcaption class="reveal">
+                <span class="cap-name">Volkswagen Amarok 2025</span>
+                <span class="cap-rest">
+                  <span class="cap-meta">0 km · Diésel · Automática · 4x4</span>
+                  <span class="cap-price">$ 62.000.000</span>
+                  <span class="cap-pay">Aceptamos contado, crédito prendario y permuta.</span>
+                  <span class="cap-actions">
+                    <a class="cap-link" href="#resto">Ver la ficha</a>
+                    <a class="cap-link cap-consultar" href="https://wa.me/5490000000000"
+                      >Consultar</a
+                    >
+                  </span>
+                </span>
+              </figcaption>
+            </figure>
+
+            <figure class="panel" id="auto-tracker" data-body="suv">
+              <div class="frame reveal">
+                <img
+                  src="assets/chevrolet_tracker_2025_1.webp"
+                  alt="Chevrolet Tracker 2025 blanca, de frente, en la puerta del salón"
+                />
+              </div>
+              <figcaption class="reveal">
+                <span class="cap-name">Chevrolet Tracker 2025</span>
+                <span class="cap-rest">
+                  <span class="cap-meta">0 km · Nafta · Automática</span>
+                  <span class="cap-price">$ 39.900.000</span>
+                  <span class="cap-pay">Aceptamos contado, BNA Más y tarjeta de crédito.</span>
+                  <span class="cap-actions">
+                    <a class="cap-link" href="#resto">Ver la ficha</a>
+                    <a class="cap-link cap-consultar" href="https://wa.me/5490000000000"
+                      >Consultar</a
+                    >
+                  </span>
+                </span>
+              </figcaption>
+            </figure>
+
+            <figure class="panel" id="auto-hilux" data-body="pickup">
+              <div class="frame reveal">
+                <img
+                  src="assets/toyota_hilux_3.webp"
+                  alt="Toyota Hilux 2022 blanca, perfil, en el playón"
+                />
+              </div>
+              <figcaption class="reveal">
+                <span class="cap-name">Toyota Hilux 2022</span>
+                <span class="cap-rest">
+                  <span class="cap-meta">58.000 km · Diésel · Automática</span>
+                  <span class="cap-price">$ 52.000.000</span>
+                  <span class="cap-pay">Aceptamos contado, crédito prendario y permuta.</span>
+                  <span class="cap-actions">
+                    <a class="cap-link" href="#resto">Ver la ficha</a>
+                    <a class="cap-link cap-consultar" href="https://wa.me/5490000000000"
+                      >Consultar</a
+                    >
+                  </span>
+                </span>
+              </figcaption>
+            </figure>
+
+            <figure class="panel" id="auto-corollacross" data-body="suv">
+              <div class="frame reveal">
+                <img
+                  src="assets/toyota_corollacross_1.webp"
+                  alt="Toyota Corolla Cross 2023 roja, de frente, en el playón"
+                />
+              </div>
+              <figcaption class="reveal">
+                <span class="cap-name">Toyota Corolla Cross 2023</span>
+                <span class="cap-rest">
+                  <span class="cap-meta">24.000 km · Híbrido · Automática</span>
+                  <span class="cap-price">$ 36.500.000</span>
+                  <span class="cap-pay">Aceptamos contado y BNA Más.</span>
+                  <span class="cap-actions">
+                    <a class="cap-link" href="#resto">Ver la ficha</a>
+                    <a class="cap-link cap-consultar" href="https://wa.me/5490000000000"
+                      >Consultar</a
+                    >
+                  </span>
+                </span>
+              </figcaption>
+            </figure>
+
+            <figure class="panel" id="auto-ranger" data-body="pickup">
+              <div class="frame reveal">
+                <img
+                  src="assets/ford_ranger_1.webp"
+                  alt="Ford Ranger 2021 gris oscuro, perfil, en el playón"
+                />
+              </div>
+              <figcaption class="reveal">
+                <span class="cap-name">Ford Ranger 2021</span>
+                <span class="cap-rest">
+                  <span class="cap-meta">89.000 km · Diésel · Automática</span>
+                  <span class="cap-price">$ 42.000.000</span>
+                  <span class="cap-pay">Aceptamos contado, crédito prendario y permuta.</span>
+                  <span class="cap-actions">
+                    <a class="cap-link" href="#resto">Ver la ficha</a>
+                    <a class="cap-link cap-consultar" href="https://wa.me/5490000000000"
+                      >Consultar</a
+                    >
+                  </span>
+                </span>
+              </figcaption>
+            </figure>
+            </div>
+
+          <!-- the index: the same six cars as a list, beside the run on a
+               wide screen and after it on a narrow one -->
+          <aside class="rail" aria-labelledby="rail-title">
+            <p class="rail-title" id="rail-title">Los seis destacados</p>
+            <ul class="rail-list">
+              <li>
+                <button type="button" class="rail-row" data-goto="auto-taos" aria-current="true">
+                  <span class="rail-thumb">
+                    <img src="assets/volkswagen_taos_2025_1.webp" alt="" />
+                  </span>
+                  <span class="rail-body">
+                    <span class="rail-name">Volkswagen Taos 2025</span>
+                    <span class="rail-price">$ 39.500.000</span>
+                  </span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="rail-row" data-goto="auto-amarok" aria-current="false">
+                  <span class="rail-thumb">
+                    <img src="assets/volkswagen_amarok_2025_2.webp" alt="" />
+                  </span>
+                  <span class="rail-body">
+                    <span class="rail-name">Volkswagen Amarok 2025</span>
+                    <span class="rail-price">$ 62.000.000</span>
+                  </span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="rail-row" data-goto="auto-tracker" aria-current="false">
+                  <span class="rail-thumb">
+                    <img src="assets/chevrolet_tracker_2025_1.webp" alt="" />
+                  </span>
+                  <span class="rail-body">
+                    <span class="rail-name">Chevrolet Tracker 2025</span>
+                    <span class="rail-price">$ 39.900.000</span>
+                  </span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="rail-row" data-goto="auto-hilux" aria-current="false">
+                  <span class="rail-thumb">
+                    <img src="assets/toyota_hilux_3.webp" alt="" />
+                  </span>
+                  <span class="rail-body">
+                    <span class="rail-name">Toyota Hilux 2022</span>
+                    <span class="rail-price">$ 52.000.000</span>
+                  </span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  class="rail-row"
+                  data-goto="auto-corollacross"
+                  aria-current="false"
+                >
+                  <span class="rail-thumb">
+                    <img src="assets/toyota_corollacross_1.webp" alt="" />
+                  </span>
+                  <span class="rail-body">
+                    <span class="rail-name">Toyota Corolla Cross 2023</span>
+                    <span class="rail-price">$ 36.500.000</span>
+                  </span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="rail-row" data-goto="auto-ranger" aria-current="false">
+                  <span class="rail-thumb">
+                    <img src="assets/ford_ranger_1.webp" alt="" />
+                  </span>
+                  <span class="rail-body">
+                    <span class="rail-name">Ford Ranger 2021</span>
+                    <span class="rail-price">$ 42.000.000</span>
+                  </span>
+                </button>
+              </li>
+            </ul>
+          </aside>
+        </div>
+      </section>
+
+      <!-- released into flowing sections -->
+      <section class="rest wrap" id="resto" aria-labelledby="resto-title">
+        <div class="rest-head">
+          <h2 id="resto-title" class="reveal">Los dieciocho, con su precio</h2>
+          <p class="reveal">
+            Todo el stock disponible hoy, del más barato al más caro. Los precios están en pesos y
+            ya incluyen la transferencia.
+          </p>
+        </div>
+        <table class="reveal">
+          <caption>Stock al 30 de noviembre. 0 km y usados seleccionados.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Auto</th>
+              <th scope="col">Año</th>
+              <th scope="col">Kilometraje</th>
+              <th scope="col">Carrocería</th>
+              <th scope="col" class="num">Precio</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Fiat Palio</td>
+              <td>2011</td>
+              <td>127.000 km</td>
+              <td>Hatchback</td>
+              <td class="num">$ 10.000.000</td>
+            </tr>
+            <tr>
+              <td>Renault Kangoo</td>
+              <td>2019</td>
+              <td>98.000 km</td>
+              <td>Utilitario</td>
+              <td class="num">$ 14.500.000</td>
+            </tr>
+            <tr>
+              <td>Renault Clio</td>
+              <td>2013</td>
+              <td>186.000 km</td>
+              <td>Hatchback</td>
+              <td class="num">$ 15.000.000</td>
+            </tr>
+            <tr>
+              <td>Peugeot 207</td>
+              <td>2013</td>
+              <td>175.000 km</td>
+              <td>Hatchback</td>
+              <td class="num">$ 15.000.000</td>
+            </tr>
+            <tr>
+              <td>Renault Sandero</td>
+              <td>2020</td>
+              <td>72.000 km</td>
+              <td>Hatchback</td>
+              <td class="num">$ 16.500.000</td>
+            </tr>
+            <tr>
+              <td>Ford Focus</td>
+              <td>2018</td>
+              <td>110.000 km</td>
+              <td>Hatchback</td>
+              <td class="num">$ 18.500.000</td>
+            </tr>
+            <tr>
+              <td>Toyota Corolla</td>
+              <td>2014</td>
+              <td>127.000 km</td>
+              <td>Sedán</td>
+              <td class="num">$ 19.000.000</td>
+            </tr>
+            <tr>
+              <td>Toyota Yaris</td>
+              <td>2021</td>
+              <td>45.000 km</td>
+              <td>Hatchback</td>
+              <td class="num">$ 20.500.000</td>
+            </tr>
+            <tr>
+              <td>Fiat Cronos</td>
+              <td>2022</td>
+              <td>38.000 km</td>
+              <td>Sedán</td>
+              <td class="num">$ 21.500.000</td>
+            </tr>
+            <tr>
+              <td>Peugeot 208</td>
+              <td>2021</td>
+              <td>91.000 km</td>
+              <td>Hatchback</td>
+              <td class="num">$ 22.000.000</td>
+            </tr>
+            <tr>
+              <td>Chevrolet Cruze</td>
+              <td>2019</td>
+              <td>62.000 km</td>
+              <td>Sedán</td>
+              <td class="num">$ 24.500.000</td>
+            </tr>
+            <tr>
+              <td>Toyota Corolla Cross</td>
+              <td>2023</td>
+              <td>24.000 km</td>
+              <td>SUV</td>
+              <td class="num">$ 36.500.000</td>
+            </tr>
+            <tr>
+              <td>Nissan Frontier</td>
+              <td>2020</td>
+              <td>105.000 km</td>
+              <td>Pick-up</td>
+              <td class="num">$ 38.500.000</td>
+            </tr>
+            <tr>
+              <td>Volkswagen Taos</td>
+              <td>2025</td>
+              <td>0 km</td>
+              <td>SUV</td>
+              <td class="num">$ 39.500.000</td>
+            </tr>
+            <tr>
+              <td>Chevrolet Tracker</td>
+              <td>2025</td>
+              <td>0 km</td>
+              <td>SUV</td>
+              <td class="num">$ 39.900.000</td>
+            </tr>
+            <tr>
+              <td>Ford Ranger</td>
+              <td>2021</td>
+              <td>89.000 km</td>
+              <td>Pick-up</td>
+              <td class="num">$ 42.000.000</td>
+            </tr>
+            <tr>
+              <td>Toyota Hilux</td>
+              <td>2022</td>
+              <td>58.000 km</td>
+              <td>Pick-up</td>
+              <td class="num">$ 52.000.000</td>
+            </tr>
+            <tr>
+              <td>Volkswagen Amarok</td>
+              <td>2025</td>
+              <td>0 km</td>
+              <td>Pick-up</td>
+              <td class="num">$ 62.000.000</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- the visit card, on a photograph of the lot -->
+      <section class="visit wrap" id="visita" aria-labelledby="visita-title">
+        <div class="visit-media reveal">
+          <img
+            src="assets/nissan_frontier_2.webp"
+            alt="Camionetas estacionadas en el playón de la concesionaria"
+          />
+        </div>
+        <div class="visit-card reveal">
+          <h2 id="visita-title">Pasá por el playón</h2>
+          <div class="visit-list">
+            <p><strong>Dirección</strong>Calle de Ejemplo 123, Ciudad de Ejemplo</p>
+            <p><strong>Horarios</strong>Lunes a viernes de 9 a 18 · Sábados de 9 a 13</p>
+            <p><strong>Consultas</strong>WhatsApp +54 9 000 000 0000</p>
+          </div>
+          <a class="action" href="https://wa.me/5490000000000">Escribinos</a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p class="foot-name reveal">Autos Demo</p>
+      <div class="foot-grid reveal">
+        <p><strong>Ocho marcas</strong>Peugeot, Toyota, Renault, Fiat, Ford, Chevrolet, Nissan y Volkswagen.</p>
+        <p><strong>Qué hay</strong>Nafta, diésel e híbrido. 0 km y usados con service oficial.</p>
+        <p><strong>Dónde</strong>Calle de Ejemplo 123, Ciudad de Ejemplo.</p>
+      </div>
+      <p class="foot-note">Sitio de demostración. Los datos del stock son de ejemplo.</p>
+    </footer>
+
+    <script>
+      // The live things: pick a body type and the pinned run shows only those,
+      // the way you walk one row of the lot; pick a row of the index and the run
+      // goes to that car, and the car in view marks its row. Without script every
+      // car stays visible, which is the whole stock anyway.
+      (function () {
+        var buttons = Array.prototype.slice.call(
+          document.querySelectorAll(".filter button")
+        );
+        var panels = Array.prototype.slice.call(
+          document.querySelectorAll(".panel")
+        );
+        var rows = Array.prototype.slice.call(
+          document.querySelectorAll(".rail-row")
+        );
+        var count = document.querySelector(".count");
+        var calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+        // The marking belongs to the pinned index; in the plain list it would
+        // point at a car the reader is no longer next to.
+        var pinned = window.matchMedia("(min-width: 1100px)");
+
+        function apply(body) {
+          var shown = 0;
+          panels.forEach(function (panel) {
+            var match = body === "all" || panel.dataset.body === body;
+            panel.hidden = !match;
+            if (match) shown += 1;
+          });
+          buttons.forEach(function (button) {
+            button.setAttribute(
+              "aria-pressed",
+              String(button.dataset.body === body)
+            );
+          });
+          count.textContent = shown + " de 18 en pantalla";
+        }
+
+        buttons.forEach(function (button) {
+          button.addEventListener("click", function () {
+            apply(button.dataset.body);
+          });
+        });
+
+        function markInView(id) {
+          rows.forEach(function (row) {
+            row.setAttribute(
+              "aria-current",
+              String(pinned.matches && row.dataset.goto === id)
+            );
+          });
+        }
+
+        rows.forEach(function (row) {
+          row.addEventListener("click", function () {
+            var panel = document.getElementById(row.dataset.goto);
+            if (!panel) return;
+            if (panel.hidden) apply("all");
+            panel.scrollIntoView({
+              block: "start",
+              behavior: calm.matches ? "auto" : "smooth"
+            });
+          });
+        });
+
+        // The car crossing the middle of the screen owns the index row.
+        if ("IntersectionObserver" in window) {
+          var watcher = new IntersectionObserver(
+            function (entries) {
+              entries.forEach(function (entry) {
+                if (entry.isIntersecting) markInView(entry.target.id);
+              });
+            },
+            { rootMargin: "-48% 0px -48% 0px", threshold: 0 }
+          );
+          panels.forEach(function (panel) {
+            watcher.observe(panel);
+          });
+        }
+      })();
+
+      // Entrances: heading, then text, then the picture, once per element.
+      (function () {
+        var items = Array.prototype.slice.call(document.querySelectorAll(".reveal"));
+        if (!("IntersectionObserver" in window)) {
+          items.forEach(function (item) {
+            item.classList.add("is-in");
+          });
+          return;
+        }
+        var observer = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              if (!entry.isIntersecting) return;
+              var siblings = Array.prototype.filter.call(
+                entry.target.parentNode.children,
+                function (node) {
+                  return node.classList && node.classList.contains("reveal");
+                }
+              );
+              var index = siblings.indexOf(entry.target);
+              entry.target.style.transitionDelay = Math.min(index, 4) * 80 + "ms";
+              entry.target.classList.add("is-in");
+              observer.unobserve(entry.target);
+            });
+          },
+          { rootMargin: "0px 0px -10% 0px", threshold: 0 }
+        );
+        items.forEach(function (item) {
+          observer.observe(item);
+        });
+      })();
+    </script>
+  </body>
+</html>
