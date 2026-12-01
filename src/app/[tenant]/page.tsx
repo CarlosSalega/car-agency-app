@@ -3,17 +3,20 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import Footer from "@/app/(landing)/components/Footer";
-import { Hero } from "@/app/(landing)/components/Hero";
-import { LatestArrivals } from "@/app/(landing)/components/LatestArrivals";
 import { AppraisalSection } from "@/app/(landing)/components/AppraisalSection";
 import { PaymentRoutes } from "@/app/(landing)/components/PaymentRoutes";
 import { Salon } from "@/app/(landing)/components/Salon";
 import { WhyUs } from "@/app/(landing)/components/WhyUs";
 import { ShowroomHeader } from "@/app/(landing)/components/ShowroomHeader";
+import { ShowroomHero } from "@/app/(landing)/components/ShowroomHero";
 import Reviews from "@/app/(landing)/components/Reviews";
 import { WhatsAppFloatButton } from "@/app/(landing)/components/ui/WhatsAppFloatButton";
 import { getSession } from "@/lib/auth";
-import { getPublicCarsCount, getPublicLatestCars } from "@/lib/queries/cars";
+import {
+  getPublicCarsCount,
+  getPublicCarsList,
+  getPublicLatestCars,
+} from "@/lib/queries/cars";
 import {
   getPublishedReviewSummary,
   getPublishedReviews,
@@ -23,6 +26,68 @@ import { withReviewStructuredData } from "@/lib/reviews";
 import type { SiteDefinition } from "@/site/contract";
 import { buildPageMetadata } from "@/site/contract";
 import { siteBasePath } from "@/site/paths";
+
+/**
+ * What the showroom shows, and in which order (T8, S6).
+ *
+ * Three rules, each deterministic so two requests for the same inventory produce
+ * the same page — and so the hero's dots and the cards below it always name the
+ * same three cars:
+ *
+ * - the featured units are the `0 km` (`kilometers === 0`) `AVAILABLE` cars by
+ *   price ascending, and fewer than three of them top up with the newest by year;
+ * - the column is the six most recent `AVAILABLE` cars by `createdAt` descending;
+ * - nothing is invented: an empty read renders nothing rather than a car the row
+ *   does not hold.
+ *
+ * The windows exist because the public list reads cannot filter on `kilometers`
+ * or on a single status: each fetch takes a bounded slice and the filters below
+ * are the rule. A larger window only ever adds candidates, never changes the
+ * order.
+ */
+const FEATURED_COUNT = 3;
+const STOCK_COUNT = 6;
+const ZERO_KM_WINDOW = 12;
+const LATEST_WINDOW = 12;
+
+type PublicCar = Awaited<ReturnType<typeof getPublicCarsList>>[number];
+
+function byPriceThenId(a: PublicCar, b: PublicCar) {
+  return a.price - b.price || a.id.localeCompare(b.id);
+}
+
+function byNewestYearThenCreated(a: PublicCar, b: PublicCar) {
+  return (
+    b.year - a.year ||
+    b.createdAt.getTime() - a.createdAt.getTime() ||
+    a.id.localeCompare(b.id)
+  );
+}
+
+function byNewestCreated(a: PublicCar, b: PublicCar) {
+  return (
+    b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id)
+  );
+}
+
+function selectFeatured(
+  zeroKmCandidates: PublicCar[],
+  latestCandidates: PublicCar[],
+): PublicCar[] {
+  const zeroKm = zeroKmCandidates
+    .filter((car) => car.status === "AVAILABLE" && car.kilometers === 0)
+    .sort(byPriceThenId)
+    .slice(0, FEATURED_COUNT);
+
+  if (zeroKm.length === FEATURED_COUNT) return zeroKm;
+
+  const chosen = new Set(zeroKm.map((car) => car.id));
+  const newest = latestCandidates
+    .filter((car) => car.status === "AVAILABLE" && !chosen.has(car.id))
+    .sort(byNewestYearThenCreated);
+
+  return [...zeroKm, ...newest].slice(0, FEATURED_COUNT);
+}
 
 /**
  * A dealership's public home (`/{slug}`, S3/S7).
@@ -95,16 +160,31 @@ export default async function TenantLandingPage({
     notFound();
   }
 
-  const [cars, totalCars, reviews, reviewSummary, session] = await Promise.all([
+  const [
+    zeroKmCandidates,
+    latestCars,
+    totalCars,
+    reviews,
+    reviewSummary,
+    session,
+  ] = await Promise.all([
     // Every read carries the dealership the URL names (`site.id` is the tenant
     // slug): the inventory, the count and the testimonials are that
     // dealership's rows, and the cache keys carry the same tenant.
-    getPublicLatestCars(site.id, 9),
+    //
+    // The public list reads cannot filter on `kilometers = 0` or on a single
+    // status, so each fetch is a bounded window and `selectFeatured` below is
+    // what makes the answer deterministic: `km` ascending puts the `0 km` units
+    // first, and the latest window is ordered `createdAt` descending already.
+    getPublicCarsList(site.id, { sort: "km-asc" }, 0, ZERO_KM_WINDOW),
+    getPublicLatestCars(site.id, LATEST_WINDOW),
     getPublicCarsCount(site.id, {}),
     getPublishedReviews(site.id),
     getPublishedReviewSummary(site.id),
     getSession(),
   ]);
+
+  const featured = selectFeatured(zeroKmCandidates, latestCars);
 
   const landingJsonLd = withReviewStructuredData(dealerJsonLd(site), {
     summary: reviewSummary,
@@ -121,8 +201,16 @@ export default async function TenantLandingPage({
       />
       <ShowroomHeader site={site} />
       <main id="main-content">
-        <Hero site={site} totalCars={totalCars} />
-        <LatestArrivals site={site} cars={cars} totalCars={totalCars} />
+        <div className="mx-auto w-full max-w-[1320px] px-4 pt-6 sm:px-7">
+          <ShowroomHero
+            cars={featured.map((car) => ({
+              id: car.id,
+              title: car.title,
+              imageKey: car.images[0] ?? null,
+            }))}
+            totalCars={totalCars}
+          />
+        </div>
         <WhyUs />
         <PaymentRoutes />
         <AppraisalSection site={site} />

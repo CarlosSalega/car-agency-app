@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -29,6 +30,7 @@ const state = vi.hoisted(() => ({
   // The implementations ignore their arguments on purpose: the assertions
   // capture them from `mock.calls`, which is why the params are not declared.
   getPublicLatestCars: vi.fn(async (): Promise<unknown[]> => []),
+  getPublicCarsList: vi.fn(async (): Promise<unknown[]> => []),
   getPublicCarsCount: vi.fn(async (): Promise<number> => 0),
   getPublishedReviews: vi.fn(async (): Promise<PublicReview[]> => []),
   getPublishedReviewSummary: vi.fn(
@@ -40,6 +42,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/lib/queries/cars", () => ({
   getPublicLatestCars: state.getPublicLatestCars,
+  getPublicCarsList: state.getPublicCarsList,
   getPublicCarsCount: state.getPublicCarsCount,
 }));
 vi.mock("@/lib/queries/reviews", () => ({
@@ -122,7 +125,15 @@ describe("the dealership home at /{slug}", () => {
   it("reads its inventory inside the dealership the URL names", async () => {
     await renderLanding();
 
-    expect(state.getPublicLatestCars).toHaveBeenCalledWith(TENANT, 9);
+    // The featured window asks for the `0 km` units first (km ascending) and the
+    // latest window feeds both the fallback and the column; both carry the slug.
+    expect(state.getPublicCarsList).toHaveBeenCalledWith(
+      TENANT,
+      { sort: "km-asc" },
+      0,
+      12,
+    );
+    expect(state.getPublicLatestCars).toHaveBeenCalledWith(TENANT, 12);
     expect(state.getPublicCarsCount).toHaveBeenCalledWith(TENANT, {});
   });
 
@@ -295,5 +306,158 @@ describe("the showroom header", () => {
       expect(within(nav).queryByRole("link", { name: label })).toBeNull();
       expect(within(nav).getByText(label)).toBeTruthy();
     }
+  });
+});
+
+/**
+ * Slice 2 of T8: the showroom hero.
+ *
+ * The artboard prints the claim over the photograph of a featured unit and puts
+ * three carousel dots in its lower right. Here the photograph is a real car, the
+ * dots are the three `0 km` units the dealership actually has (cheapest first),
+ * and they are controls rather than decoration: pressing one swaps the photo and
+ * its caption, and the pressed state is announced.
+ */
+const CAR_DEFAULTS = {
+  version: null,
+  year: 2025,
+  kilometers: 0,
+  type: "SUV",
+  fuelType: "GASOLINE",
+  transmission: "AUTOMATIC",
+  currency: "ARS",
+  status: "AVAILABLE",
+  paymentMethods: [] as string[],
+  images: [] as string[],
+  createdAt: new Date("2026-03-01T00:00:00.000Z"),
+};
+
+type CarFixture = typeof CAR_DEFAULTS & {
+  id: string;
+  title: string;
+  slug: string;
+  price: number;
+};
+
+function car(
+  overrides: Partial<CarFixture> &
+    Pick<CarFixture, "id" | "title" | "slug" | "price">,
+): CarFixture {
+  return { ...CAR_DEFAULTS, ...overrides };
+}
+
+/** Three 0 km units, deliberately not in price order in the read. */
+const ZERO_KM = [
+  car({
+    id: "car-amarok",
+    slug: "volkswagen-amarok-2025",
+    title: "Volkswagen Amarok 2025",
+    version: "V6 Highline",
+    price: 62000000,
+    images: ["volkswagen_amarok_2025_2"],
+    paymentMethods: ["CONTADO", "CREDITO_PRENDARIO", "PERMUTA"],
+    createdAt: new Date("2026-02-10T00:00:00.000Z"),
+  }),
+  car({
+    id: "car-taos",
+    slug: "volkswagen-taos-2025",
+    title: "Volkswagen Taos 2025",
+    version: "Highline",
+    price: 39500000,
+    images: ["volkswagen_taos_2025_1"],
+    paymentMethods: ["CONTADO", "BNA_MAS"],
+    createdAt: new Date("2026-02-01T00:00:00.000Z"),
+  }),
+  car({
+    id: "car-tracker",
+    slug: "chevrolet-tracker-2025",
+    title: "Chevrolet Tracker 2025",
+    version: "LTZ",
+    price: 39900000,
+    images: ["chevrolet_tracker_2025_1"],
+    paymentMethods: ["CONTADO", "BNA_MAS", "TARJETA_CREDITO"],
+    createdAt: new Date("2026-02-05T00:00:00.000Z"),
+  }),
+];
+
+/** The section the claim heading opens, so hero assertions stay inside it. */
+function heroSection(): HTMLElement {
+  const heading = screen.getByRole("heading", { level: 1 });
+  const section = heading.closest("section");
+
+  if (!section) throw new Error("the claim is not inside a section");
+
+  return section;
+}
+
+describe("the showroom hero", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.getTenantSite.mockResolvedValue(site satisfies SiteDefinition);
+    state.getPublicCarsList.mockResolvedValue(ZERO_KM);
+    state.getPublicLatestCars.mockResolvedValue(ZERO_KM);
+    state.getPublicCarsCount.mockResolvedValue(18);
+  });
+
+  it("prints the claim over the photo of the cheapest 0 km unit", async () => {
+    await renderLanding();
+
+    const hero = heroSection();
+
+    // The claim is the stock count the page read, split in two lines: the number
+    // is the lot's, never a fill-in.
+    expect(screen.getByText("18 autos")).toBeTruthy();
+    expect(screen.getByText("en el playón")).toBeTruthy();
+
+    // The car the hero names is the cheapest `0 km`, not the first row the read
+    // happened to return.
+    expect(within(hero).getByText("Volkswagen Taos 2025")).toBeTruthy();
+    expect(
+      within(hero).getByRole("img", { name: "Volkswagen Taos 2025" }),
+    ).toBeTruthy();
+  });
+
+  it("turns the three dots into controls that swap the hero and its caption", async () => {
+    const user = userEvent.setup();
+    await renderLanding();
+
+    const hero = heroSection();
+    const dots = within(hero).getAllByRole("button");
+
+    expect(dots).toHaveLength(3);
+    expect(dots.map((dot) => dot.getAttribute("aria-pressed"))).toEqual([
+      "true",
+      "false",
+      "false",
+    ]);
+
+    await user.click(dots[1]);
+
+    expect(dots.map((dot) => dot.getAttribute("aria-pressed"))).toEqual([
+      "false",
+      "true",
+      "false",
+    ]);
+    expect(within(hero).getByText("Chevrolet Tracker 2025")).toBeTruthy();
+    expect(
+      within(hero).getByRole("img", { name: "Chevrolet Tracker 2025" }),
+    ).toBeTruthy();
+
+    // Reachable without a mouse: a focused dot activates with Enter.
+    dots[2].focus();
+    await user.keyboard("{Enter}");
+
+    expect(dots[2].getAttribute("aria-pressed")).toBe("true");
+    expect(within(hero).getByText("Volkswagen Amarok 2025")).toBeTruthy();
+  });
+
+  it("renders no hero when the dealership has published no car", async () => {
+    state.getPublicCarsList.mockResolvedValue([]);
+    state.getPublicLatestCars.mockResolvedValue([]);
+    state.getPublicCarsCount.mockResolvedValue(0);
+
+    await renderLanding();
+
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   });
 });
