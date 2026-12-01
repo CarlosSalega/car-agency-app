@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/db";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import { getPublicTenantBySlug } from "@/lib/tenants/public-tenant";
 import { notifyNewLead } from "@/lib/leads/notify";
 import { clientKeyFrom, createRateLimiter } from "@/lib/rate-limit";
 import { LEAD_HONEYPOT_FIELD, leadSubmitSchema } from "@/lib/validations/lead";
@@ -23,6 +23,34 @@ import { LEAD_HONEYPOT_FIELD, leadSubmitSchema } from "@/lib/validations/lead";
 const leadLimiter = createRateLimiter({ limit: 5, windowMs: 10 * 60_000 });
 
 const MAX_SOURCE_LENGTH = 300;
+
+/**
+ * The dealership whose page produced this inquiry.
+ *
+ * There is no session here — the visitor is anonymous — so the tenant comes
+ * from the form's `tenantSlug`, which the public page sets when it renders the
+ * form (the visitor never types it). The `Referer` header is deliberately NOT
+ * an authority: a crafted request carries whatever headers and body it wants.
+ *
+ * What that means honestly:
+ *
+ * 1. **The named tenant must be an ACTIVE one** (`getPublicTenantBySlug`
+ *    answers `null` otherwise), and `null` is a 400 — the lead is never filed
+ *    under a dealership nobody named.
+ * 2. **The car association is server-verified**: the slug lookup is bound to
+ *    the resolved tenant, so a forged pairing cannot attach dealership A's car
+ *    to a lead filed in dealership B — the lookup misses and the lead loses its
+ *    subject.
+ * 3. **A public inquiry endpoint is inherently pointable.** An anonymous POST
+ *    naming dealership B files a (car-less) inquiry into B's panel; that is
+ *    spam, not a data leak — leads are write-only from the public, and the rate
+ *    limiter above is the mitigation. Do not claim more than that here.
+ */
+async function tenantIdFrom(tenantSlug: string): Promise<string | null> {
+  const tenant = await getPublicTenantBySlug(tenantSlug);
+
+  return tenant?.id ?? null;
+}
 
 function sourceFrom(request: NextRequest): string | undefined {
   const referer = request.headers.get("referer");
@@ -85,12 +113,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { name, phone, email, message, carSlug, attribution } = parsed.data;
+  const { name, phone, email, message, carSlug, tenantSlug, attribution } =
+    parsed.data;
 
   try {
-    // Transitional single-tenant resolution (T2 will take it from the page's
-    // URL segment, which is where a public visitor's tenant actually lives).
-    const tenantId = await getActiveTenantId();
+    // The dealership the form names. `null` means the slug does not resolve to
+    // an ACTIVE tenant, and filing it anywhere would put one dealership's
+    // inquiry in another's panel.
+    const tenantId = await tenantIdFrom(tenantSlug);
+
+    if (tenantId === null) {
+      return NextResponse.json(
+        { error: "No pudimos identificar la concesionaria" },
+        { status: 400 },
+      );
+    }
     // The slug comes from the page the visitor was on. Resolving it here is what
     // attaches the car and, through it, the seller who should answer: the client
     // never claims either.
@@ -145,7 +182,13 @@ export async function POST(request: NextRequest) {
       email,
       message,
       carTitle: carTitleWithBrand,
-      carSlug,
+      // Built here because this is the only place that knows both facts the
+      // URL needs: the request's origin and the dealership's segment.
+      carUrl:
+        carSlug && tenantId
+          ? `${new URL(request.url).origin}/${tenantSlug}/autos/${carSlug}`
+          : null,
+      adminUrl: `${new URL(request.url).origin}/admin`,
     });
 
     if (!notification.sent) {

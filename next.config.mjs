@@ -15,20 +15,22 @@ const nextConfig = {
   },
 
   /**
-   * The catalog moved from `/autos` to `/catalogo`. The list redirects so old
-   * links and indexed URLs keep working; the car detail does NOT move, because
-   * `/autos/[slug]` is what search engines have indexed and what people share.
+   * No `redirects()` any more, and that is the decision (T7).
+   *
+   * This config used to redirect `/autos` -> `/catalogo`, which was right when a
+   * deployment served one dealership at the domain root. Since S3/S7 a catalog
+   * only exists under a dealership's own segment (`/{tenant}/catalogo`), so the
+   * old destination is a 404 and a bare `/autos` has no tenant to resolve: any
+   * target this file picked would be a guess, and redirecting a stranger's
+   * bookmark to `/` (the product's landing) is not the page they asked for
+   * either.
+   *
+   * Removal is honest because those URLs were never a published contract: the
+   * route restructure to `/{tenant}/…` is part of this pivot, and the repo is
+   * public without ever having advertised `/autos` as a stable API. If a real
+   * deployment turns out to have indexed URLs, the fix is a per-deployment
+   * redirect at the host, where the old slug is known.
    */
-  async redirects() {
-    return [
-      {
-        source: "/autos",
-        destination: "/catalogo",
-        permanent: true,
-      },
-    ];
-  },
-
   async headers() {
     return [
       // No rule for `/_next/static/:path*`, and that is a measured decision.

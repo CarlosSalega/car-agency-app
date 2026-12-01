@@ -1,0 +1,1456 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Autos Demo — Catálogo: los dieciocho, con filtros y precio</title>
+    <script>
+      /* The entrance states are only worth setting when a script will take them back:
+         with no script the page stays the finished page, every car visible. */
+      document.documentElement.classList.add("js");
+    </script>
+    <style>
+      /* ─────────────────────────────────────────────────────────────
+         Direction: 07, vidriera con índice (chosen 2026-11-30, T2).
+         Same palette tokens, same type scale, same contact strip and
+         same band geometry: this artboard only answers the catalogue's
+         job, which is browse and compare.
+
+         08 takes 07's index rail and puts it to work: the rail becomes
+         the filter column (264px, sticky, in the rail's language: text
+         controls, weight and colour for the chosen value, no border),
+         and the six featured panels become the eighteen rows of the
+         stock, each with its photograph, its real numbers, how it can
+         be paid for and the way into its ficha.
+
+         Rhythm, not a card grid: the photographs alternate sides and
+         two widths, so the column breathes, and the four cars with no
+         photograph stay as text only, which is the honest shape of the
+         data instead of a placeholder.
+
+         Colours and alts were read off the photographs, not off the
+         seed: several seed colours disagree with the asset (the 208 is
+         blue, the Ranger red, the Yaris white, the Amarok silver), so
+         the visible copy states no colour at all and each alt says
+         what the file really shows.
+
+         One control per axis, in the band and in the column at once for
+         carrocería: one state, so the band keeps 07's chips and the
+         column states the same axis in the column's own control form.
+         The chips mark the chosen value with aria-pressed and the select
+         with its value; both paint from the same state, so they cannot
+         drift apart.
+         ───────────────────────────────────────────────────────────── */
+      :root {
+        --ground: #14161a;
+        --panel: #1b1e23;
+        --ink: #f2f2ef;
+        --ink-2: #a9adb4;
+        --brand: #1d4ed8;
+        --brand-ink: #ffffff;
+        --gutter: 32px;
+        --band: 116px;
+        --rail: 264px;
+        --face: "Helvetica Neue", Helvetica, Arial, "Segoe UI", Roboto, system-ui, sans-serif;
+        --step-small: 1rem;
+        --step-body: 1.0625rem;
+        --step-lead: 1.125rem;
+        /* 07's type scale, carried verbatim: --step-head belongs to the
+           section headings of a page that has room for several, and this
+           list head is the poster line itself. */
+        --step-cap: clamp(1.5rem, 2.2vw, 2rem);
+        --step-head: clamp(2rem, 1.4rem + 2.6vw, 3.5rem);
+        --step-poster: clamp(2.5rem, 6.6vw, 6rem);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        color-scheme: dark;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
+      }
+
+      body {
+        margin: 0;
+        background: var(--ground);
+        color: var(--ink);
+        font-family: var(--face);
+        font-size: var(--step-body);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      a {
+        color: inherit;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.22em;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 3px;
+        border-radius: 1px;
+      }
+
+      h1,
+      h2,
+      p,
+      figure {
+        margin: 0;
+      }
+
+      .wrap {
+        padding: 0 var(--gutter);
+      }
+
+      /* ── the contact strip: 07's line of real facts, unchanged ───── */
+      .contact-strip {
+        padding: 15px var(--gutter) 14px;
+        font-size: var(--step-small);
+        line-height: 1.5;
+        color: var(--ink-2);
+      }
+
+      .contact-strip .fact + .fact::before {
+        content: " · ";
+      }
+
+      /* ── the band: 07's, with the six carrocerías in its filter
+             group instead of 07's three, so the quick cut is complete
+             wherever the reader is in a list of eighteen ──────────── */
+      .pinned {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        min-height: var(--band);
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px 26px;
+        padding: 12px var(--gutter);
+        background: var(--ground);
+        pointer-events: none;
+      }
+
+      /* A neutral scrim closes the band over the photographs that pass
+         beneath it, the one gradient the house rules allow. It measures
+         itself against the band's real height, which grows when the
+         filter row wraps. */
+      .pinned::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: calc(100% + 22px);
+        background: linear-gradient(to bottom, var(--ground) 72%, transparent); /* taste-skill-ignore */
+        z-index: -1;
+      }
+
+      .pinned > * {
+        pointer-events: auto;
+      }
+
+      .wordmark {
+        font-size: 1.125rem;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .band-nav {
+        display: flex;
+        gap: 22px;
+        font-size: var(--step-small);
+      }
+
+      .band-nav a {
+        text-decoration: none;
+        color: var(--ink-2);
+      }
+
+      .band-nav a:hover,
+      .band-nav a:focus-visible {
+        color: var(--ink);
+        text-decoration: underline;
+      }
+
+      .action {
+        display: inline-block;
+        padding: 11px 18px;
+        background: var(--brand);
+        color: var(--brand-ink);
+        font-size: var(--step-small);
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: transform 120ms ease, background-color 120ms ease;
+      }
+
+      .action:hover {
+        background: color-mix(in srgb, var(--brand) 86%, var(--ink));
+      }
+
+      .action:active {
+        transform: translateY(1px);
+      }
+
+      .action-short {
+        display: none;
+      }
+
+      .filter {
+        margin-left: auto;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .filter button {
+        font: inherit;
+        font-size: 0.9375rem;
+        letter-spacing: 0.01em;
+        color: var(--ink);
+        background: var(--panel);
+        border: 0;
+        border-radius: 999px;
+        padding: 9px 15px;
+        cursor: pointer;
+        transition: background-color 140ms ease, color 140ms ease, transform 120ms ease;
+      }
+
+      .filter button:hover {
+        background: color-mix(in srgb, var(--panel) 80%, var(--ink));
+      }
+
+      .filter button:active {
+        transform: translateY(1px);
+      }
+
+      .filter button[aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--ground);
+      }
+
+      .count {
+        font-size: var(--step-small);
+        color: var(--ink-2);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      /* ── the page: the filter column and the list ─────────────────
+         The column takes 07's index rail: 264px, sticky under the band,
+         four labelled controls of one form, one per axis. ─────────── */
+      .vista {
+        display: grid;
+        grid-template-columns: var(--rail) minmax(0, 1fr);
+        column-gap: var(--gutter);
+        padding: 0 var(--gutter) 30px;
+      }
+
+      .filtros {
+        position: sticky;
+        top: calc(var(--band) + 28px);
+        align-self: start;
+        display: grid;
+        gap: 24px;
+        padding-right: 18px;
+      }
+
+      .filtros-title {
+        font-size: var(--step-small);
+        color: var(--ink-2);
+      }
+
+      .group {
+        display: grid;
+        gap: 8px;
+      }
+
+      .group-label {
+        font-size: var(--step-small);
+        color: var(--ink-2);
+      }
+
+      .filtros select {
+        font: inherit;
+        font-size: 1rem;
+        width: 100%;
+        padding: 10px 12px;
+        color: var(--ink);
+        background: var(--panel);
+        border: 0;
+        border-radius: 0;
+        cursor: pointer;
+        transition: background-color 140ms ease;
+      }
+
+      .filtros select:hover {
+        background: color-mix(in srgb, var(--panel) 80%, var(--ink));
+      }
+
+      /* ── the list ────────────────────────────────────────────────── */
+      .list-head {
+        display: grid;
+        gap: 18px;
+        justify-items: start;
+        padding: 34px 0 6px;
+      }
+
+      .poster-title {
+        font-size: var(--step-poster);
+        line-height: 0.9;
+        letter-spacing: -0.035em;
+        font-weight: 700;
+      }
+
+      .list-lead {
+        max-width: 40ch;
+        font-size: var(--step-lead);
+        color: var(--ink-2);
+      }
+
+      .list-note {
+        font-size: var(--step-small);
+        color: var(--ink-2);
+      }
+
+      .rows {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      /* Each car is a row of the list, never a card: the photograph
+         takes one of two widths and alternates side, and the text keeps
+         its own column so the prices and the names line up down the
+         page. Height follows the photograph, which is the rhythm. */
+      .row {
+        --plate: 340px;
+        display: grid;
+        grid-template-columns: var(--plate) minmax(0, 1fr);
+        column-gap: var(--gutter);
+        padding: 22px 0;
+      }
+
+      .row:nth-child(3n + 2) {
+        --plate: 460px;
+      }
+
+      .row:nth-child(even) {
+        grid-template-columns: minmax(0, 1fr) var(--plate);
+      }
+
+      .row:nth-child(even) .plate {
+        grid-column: 2;
+      }
+
+      .row:nth-child(even) .info {
+        grid-column: 1;
+      }
+
+      .row[hidden] {
+        display: none;
+      }
+
+      .plate {
+        display: block;
+        grid-row: 1;
+        grid-column: 1;
+        align-self: start;
+        aspect-ratio: 4 / 3;
+        overflow: hidden;
+        background: var(--panel);
+      }
+
+      .info {
+        grid-row: 1;
+        grid-column: 2;
+        display: grid;
+        align-content: start;
+        gap: 12px;
+      }
+
+      .name {
+        font-size: 1.5rem;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        font-weight: 700;
+      }
+
+      .meta {
+        font-size: 1rem;
+        color: var(--ink-2);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .pay {
+        font-size: 1rem;
+        color: var(--ink);
+      }
+
+      .foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 6px 24px;
+        padding-top: 2px;
+      }
+
+      .price {
+        font-size: 1.25rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .ficha {
+        font-size: 1rem;
+        color: var(--ink-2);
+        text-decoration: none;
+      }
+
+      .ficha:hover,
+      .ficha:focus-visible {
+        color: var(--ink);
+        text-decoration: underline;
+      }
+
+      /* A car with no photograph is a text row: no plate, no placeholder
+         frame, the same text column and a shorter measure. */
+      .row-text {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 18px 0;
+      }
+
+      .row-text .info {
+        grid-column: 1;
+        align-content: start;
+        gap: 7px;
+        max-width: 62ch;
+      }
+
+      /* ── the empty state: what the filters really returned ──────── */
+      .vacio {
+        display: grid;
+        justify-items: start;
+        gap: 14px;
+        max-width: 46ch;
+        padding: 34px 0 54px;
+      }
+
+      .vacio[hidden] {
+        display: none;
+      }
+
+      .vacio-title {
+        font-size: var(--step-cap);
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        font-weight: 700;
+      }
+
+      .vacio-copy {
+        font-size: var(--step-body);
+        color: var(--ink-2);
+      }
+
+      .reset {
+        font: inherit;
+        font-size: 1rem;
+        font-weight: 700;
+        padding: 11px 18px;
+        background: var(--ink);
+        color: var(--ground);
+        border: 0;
+        cursor: pointer;
+        transition: background-color 140ms ease, transform 120ms ease;
+      }
+
+      .reset:hover {
+        background: color-mix(in srgb, var(--ink) 86%, var(--ground));
+      }
+
+      .reset:active {
+        transform: translateY(1px);
+      }
+
+      /* ── released into flowing sections (07's visit card) ────────── */
+      .visit {
+        padding-top: 84px;
+        padding-bottom: 96px;
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 40px var(--gutter);
+        align-items: end;
+      }
+
+      .visit-media {
+        grid-column: 1 / span 7;
+        aspect-ratio: 16 / 11;
+        overflow: hidden;
+        position: relative;
+      }
+
+      .visit-media::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        /* A neutral scrim under the caption, the one gradient the house rules allow. */
+        background: linear-gradient(to top, rgb(20 22 26 / 55%), transparent 60%); /* taste-skill-ignore */
+      }
+
+      .visit-card {
+        grid-column: 8 / span 5;
+        background: var(--panel);
+        padding: 34px;
+        display: grid;
+        gap: 22px;
+      }
+
+      .visit-card h2 {
+        font-size: 1.25rem;
+        line-height: 1.15;
+      }
+
+      .visit-list {
+        display: grid;
+        gap: 14px;
+        font-size: var(--step-small);
+        color: var(--ink-2);
+      }
+
+      .visit-list strong {
+        display: block;
+        color: var(--ink);
+        font-weight: 700;
+      }
+
+      .visit-card .action {
+        justify-self: start;
+      }
+
+      footer {
+        background: var(--panel);
+        padding: 72px var(--gutter) 48px;
+      }
+
+      .foot-name {
+        font-size: clamp(2.5rem, 9vw, 8rem);
+        line-height: 0.85;
+        letter-spacing: -0.04em;
+        font-weight: 700;
+      }
+
+      .foot-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 32px;
+        margin-top: 44px;
+        font-size: var(--step-small);
+        color: var(--ink-2);
+      }
+
+      .foot-grid strong {
+        display: block;
+        color: var(--ink);
+      }
+
+      .foot-note {
+        margin-top: 40px;
+        font-size: var(--step-small);
+        color: var(--ink-2);
+      }
+
+      /* ── entrance: 07's recipe, kept behind the script that undoes it
+             and behind no-preference, so no-JS and reduced-motion both
+             get the finished page ─────────────────────────────────── */
+      @media (prefers-reduced-motion: no-preference) {
+        .js .reveal {
+          opacity: 0;
+          transform: translateY(22px);
+          transition: opacity 620ms ease, transform 620ms ease;
+        }
+
+        .js .reveal.is-in {
+          opacity: 1;
+          transform: none;
+        }
+
+        .plate img {
+          transform: scale(1.02);
+          animation: drift 18s ease-in-out infinite alternate;
+        }
+
+        .row:nth-child(even) .plate img {
+          animation-delay: -6s;
+        }
+      }
+
+      @keyframes drift {
+        from {
+          transform: scale(1.02) translate3d(0, 0, 0);
+        }
+        to {
+          transform: scale(1.08) translate3d(0, -1.5%, 0);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+
+        .reveal {
+          opacity: 1;
+          transform: none;
+        }
+
+        .plate img {
+          transform: none;
+        }
+      }
+
+      @media (max-width: 1180px) {
+        .band-nav {
+          display: none;
+        }
+      }
+
+      /* ── under 1100px the column leaves the rail and opens the list:
+             the title first, then the labels, then the cars, and the
+             band turns into a grid so nothing has to wrap on its own ── */
+      @media (max-width: 1099px) {
+        .vista {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .lista {
+          display: contents;
+        }
+
+        .list-head {
+          order: 1;
+        }
+
+        /* The band keeps its four jobs in two lines: the wordmark and the
+           one action on the first, the quick cut and the count on the
+           second, so the action never drops to a line of its own. */
+        .pinned {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-areas:
+            "mark action"
+            "filter count";
+          align-content: center;
+          align-items: center;
+          gap: 8px 14px;
+          padding: 13px var(--gutter);
+        }
+
+        .wordmark {
+          grid-area: mark;
+        }
+
+        .filter {
+          grid-area: filter;
+          margin-left: 0;
+        }
+
+        .count {
+          grid-area: count;
+          justify-self: end;
+          font-size: 0.9375rem;
+        }
+
+        /* Scoped to the band: the visit card carries the same .action, and a
+           named grid area in it would drag its content into a second column. */
+        .pinned .action {
+          grid-area: action;
+          justify-self: end;
+          padding: 9px 14px;
+        }
+
+        .pinned .action-long {
+          display: none;
+        }
+
+        .pinned .action-short {
+          display: inline;
+        }
+
+        .filtros {
+          order: 2;
+          position: static;
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 18px var(--gutter);
+          padding: 6px 0 10px;
+        }
+
+        .filtros-title {
+          grid-column: 1 / -1;
+        }
+
+        /* From here up to the tablet the band pins the six carrocerías,
+           so the column hands that axis back and keeps the three below
+           it. One control per axis, in one place, at every width. */
+        .group-body {
+          display: none;
+        }
+
+        .vacio {
+          order: 3;
+        }
+
+        .rows {
+          order: 4;
+        }
+
+        .row {
+          --plate: 300px;
+        }
+
+        .row:nth-child(3n + 2) {
+          --plate: 380px;
+        }
+      }
+
+      /* ── phone and tablet: its own composition ─────────────────── */
+      @media (max-width: 900px) {
+        :root {
+          --gutter: 20px;
+        }
+
+        /* The count leaves the chips' line: at this width the two no
+           longer fit together. */        .pinned {
+          grid-template-areas:
+            "mark action"
+            "filter filter"
+            "count count";
+        }
+
+        .count {
+          justify-self: start;
+        }
+
+        .contact-strip {
+          padding: 12px var(--gutter);
+        }
+
+        .list-head {
+          padding-top: 26px;
+        }
+
+        .row,
+        .row:nth-child(even) {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        }
+
+        .row-text {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .visit {
+          grid-template-columns: 1fr;
+          padding-top: 72px;
+          padding-bottom: 72px;
+        }
+
+        .visit-media,
+        .visit-card {
+          grid-column: 1;
+        }
+
+        .foot-grid {
+          grid-template-columns: 1fr;
+          gap: 22px;
+        }
+      }
+
+      /* ── the phone: one car under the other, photograph on top, and
+             the six carrocerías back in the column because the band is
+             too narrow to hold them in one line ───────────────────── */
+      @media (max-width: 600px) {
+        .pinned {
+          grid-template-areas:
+            "mark action"
+            "count count";
+        }
+
+        .filter {
+          display: none;
+        }
+
+        .filtros {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px var(--gutter);
+          padding-top: 0;
+        }
+
+        /* On a phone the labels under this one say what the panel is, and
+           the stock needs the room: the panel keeps its accessible name. */
+        .filtros-title {
+          display: none;
+        }
+
+        .list-note {
+          display: none;
+        }
+
+        .list-head {
+          gap: 14px;
+          padding-top: 22px;
+        }
+
+        /* The two price orders are the one value too long for a half
+           column on a phone: that control takes the full width so the
+           chosen order is readable without opening it. */
+        .group-order {
+          grid-column: 1 / -1;
+        }
+
+        .group-body {
+          display: grid;
+          grid-column: 1 / -1;
+        }
+
+        .filtros-title {
+          grid-column: 1;
+        }
+
+        .row,
+        .row:nth-child(even) {
+          grid-template-columns: minmax(0, 1fr);
+          padding: 16px 0;
+        }
+
+        .row .plate,
+        .row:nth-child(even) .plate {
+          grid-column: 1;
+          width: 100%;
+        }
+
+        .row .info,
+        .row:nth-child(even) .info {
+          grid-column: 1;
+          grid-row: 2;
+          padding-top: 14px;
+        }
+
+        .row-text .info {
+          grid-row: 1;
+          padding-top: 0;
+        }
+
+        .name {
+          font-size: 1.25rem;
+        }
+
+        .contact-strip .fact {
+          display: block;
+        }
+
+        .contact-strip .fact + .fact::before {
+          content: none;
+        }
+
+        .visit-card {
+          padding: 26px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="catalogo" aria-labelledby="cat-title">
+        <!-- 07's contact strip: the three facts a buyer wants first -->
+        <p class="contact-strip">
+          <span class="fact">Ventas y usados: WhatsApp +54 9 000 000 0000</span>
+          <span class="fact">Calle de Ejemplo 123, Ciudad de Ejemplo</span>
+          <span class="fact">Lunes a viernes de 9 a 18, sábados de 9 a 13</span>
+        </p>
+
+        <!-- the band: wordmark, plain links, the quick cut, the count
+             and the one action, on 07's geometry -->
+        <div class="pinned">
+          <a class="wordmark" href="#catalogo">Autos Demo</a>
+          <nav class="band-nav" aria-label="Principal">
+            <a href="#lista">Stock</a>
+            <a href="#filtros">Filtros</a>
+            <a href="#visita">Visitanos</a>
+          </nav>
+          <div class="filter" role="group" aria-label="Filtrar por carrocería">
+            <button type="button" data-body="todos" aria-pressed="true">Todos</button>
+            <button type="button" data-body="suv" aria-pressed="false">SUV</button>
+            <button type="button" data-body="pickup" aria-pressed="false">Pick-up</button>
+            <button type="button" data-body="sedan" aria-pressed="false">Sedán</button>
+            <button type="button" data-body="hatchback" aria-pressed="false">Hatchback</button>
+            <button type="button" data-body="utilitario" aria-pressed="false">Utilitario</button>
+          </div>
+          <p class="count" role="status" aria-live="polite">18 de 18 en pantalla</p>
+          <a class="action" href="https://wa.me/5490000000000">
+            <span class="action-long">Consultar por WhatsApp</span>
+            <span class="action-short">WhatsApp</span>
+          </a>
+        </div>
+
+        <div class="vista">
+          <!-- the filter column: 07's index rail put to work -->
+          <aside class="filtros" id="filtros" aria-label="Filtros del catálogo">
+            <p class="filtros-title">Filtros</p>
+
+            <div class="group group-body">
+              <label class="group-label" for="f-body">Carrocería</label>
+              <select id="f-body" data-facet="body">
+                <option value="todos">Todos</option>
+                <option value="suv">SUV</option>
+                <option value="pickup">Pick-up</option>
+                <option value="sedan">Sedán</option>
+                <option value="hatchback">Hatchback</option>
+                <option value="utilitario">Utilitario</option>
+              </select>
+            </div>
+
+            <div class="group">
+              <label class="group-label" for="f-fuel">Combustible</label>
+              <select id="f-fuel" data-facet="fuel">
+                <option value="todos">Todos</option>
+                <option value="nafta">Nafta</option>
+                <option value="diesel">Diésel</option>
+                <option value="hibrido">Híbrido</option>
+              </select>
+            </div>
+
+            <div class="group">
+              <label class="group-label" for="f-brand">Marca</label>
+              <select id="f-brand" data-facet="brand">
+                <option value="todas">Todas</option>
+                <option value="chevrolet">Chevrolet</option>
+                <option value="fiat">Fiat</option>
+                <option value="ford">Ford</option>
+                <option value="nissan">Nissan</option>
+                <option value="peugeot">Peugeot</option>
+                <option value="renault">Renault</option>
+                <option value="toyota">Toyota</option>
+                <option value="volkswagen">Volkswagen</option>
+              </select>
+            </div>
+
+            <div class="group group-order">
+              <label class="group-label" for="f-order">Orden</label>
+              <select id="f-order" data-facet="order">
+                <option value="precio-asc">Menor a mayor precio</option>
+                <option value="precio-desc">Mayor a menor precio</option>
+              </select>
+            </div>
+          </aside>
+
+          <div class="lista">
+            <header class="list-head" id="lista">
+              <h1 class="poster-title reveal" id="cat-title">Dieciocho autos</h1>
+              <p class="list-lead reveal">
+                Todo el playón, del más barato al más caro. Filtrá por carrocería, combustible o
+                marca, y ordenalos como quieras.
+              </p>
+              <p class="list-note reveal">
+                Stock al 30 de noviembre. Los precios están en pesos y ya incluyen la transferencia.
+              </p>
+            </header>
+
+            <!-- The empty state, honest and reachable: two filters that no
+                 car answers (Utilitario + Diésel, por ejemplo). -->
+            <div class="vacio" id="vacio" hidden>
+              <p class="vacio-title">Ningún auto con esos filtros</p>
+              <p class="vacio-copy">
+                El playón tiene dieciocho autos, pero ninguno combina lo que pediste. Probá con otra
+                carrocería, otro combustible u otra marca.
+              </p>
+              <button type="button" class="reset" id="reset">Ver los 18</button>
+            </div>
+
+            <ul class="rows" id="rows" aria-label="Los dieciocho autos, del más barato al más caro">
+              <li class="row row-text reveal" data-body="hatchback" data-fuel="nafta" data-brand="fiat" data-price="10000000">
+                <div class="info">
+                  <p class="name">Fiat Palio</p>
+                  <p class="meta">2011 · 127.000 km · Hatchback · Nafta · Manual</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 10.000.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row reveal" data-body="utilitario" data-fuel="nafta" data-brand="renault" data-price="14500000">
+                <span class="plate">
+                  <img
+                    src="assets/renault_kangoo_1.webp"
+                    alt="Renault Kangoo 2019 blanca, tres cuartos delantero, en el salón"
+                  />
+                </span>
+                <div class="info">
+                  <p class="name">Renault Kangoo</p>
+                  <p class="meta">2019 · 98.000 km · Utilitario · Nafta · Manual</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 14.500.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row row-text reveal" data-body="hatchback" data-fuel="nafta" data-brand="renault" data-price="15000000">
+                <div class="info">
+                  <p class="name">Renault Clio</p>
+                  <p class="meta">2013 · 186.000 km · Hatchback · Nafta · Manual</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 15.000.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row row-text reveal" data-body="hatchback" data-fuel="nafta" data-brand="peugeot" data-price="15000000">
+                <div class="info">
+                  <p class="name">Peugeot 207</p>
+                  <p class="meta">2013 · 175.000 km · Hatchback · Nafta · Manual</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 15.000.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row reveal" data-body="hatchback" data-fuel="nafta" data-brand="renault" data-price="16500000">
+                <span class="plate">
+                  <img
+                    src="assets/renault_sandero_1.webp"
+                    alt="Renault Sandero 2020 gris, tres cuartos delantero, en el playón"
+                  />
+                </span>
+                <div class="info">
+                  <p class="name">Renault Sandero</p>
+                  <p class="meta">2020 · 72.000 km · Hatchback · Nafta · Manual</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 16.500.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row row-text reveal" data-body="hatchback" data-fuel="nafta" data-brand="ford" data-price="18500000">
+                <div class="info">
+                  <p class="name">Ford Focus</p>
+                  <p class="meta">2018 · 110.000 km · Hatchback · Nafta · Automática</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 18.500.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row reveal" data-body="sedan" data-fuel="nafta" data-brand="toyota" data-price="19000000">
+                <span class="plate">
+                  <img
+                    src="assets/toyota_corolla_1.webp"
+                    alt="Toyota Corolla 2014 plateado, tres cuartos delantero, junto a la vereda"
+                  />
+                </span>
+                <div class="info">
+                  <p class="name">Toyota Corolla</p>
+                  <p class="meta">2014 · 127.000 km · Sedán · Nafta · Manual</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 19.000.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row reveal" data-body="hatchback" data-fuel="nafta" data-brand="toyota" data-price="20500000">
+                <span class="plate">
+                  <img
+                    src="assets/toyota_yaris_1.webp"
+                    alt="Toyota Yaris 2021 blanco, tres cuartos delantero, en el salón"
+                  />
+                </span>
+                <div class="info">
+                  <p class="name">Toyota Yaris</p>
+                  <p class="meta">2021 · 45.000 km · Hatchback · Nafta · Automática</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 20.500.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row reveal" data-body="sedan" data-fuel="nafta" data-brand="fiat" data-price="21500000">
+                <span class="plate">
+                  <img
+                    src="assets/fiat_cronos_1.webp"
+                    alt="Fiat Cronos 2022 rojo, tres cuartos delantero, en el salón"
+                  />
+                </span>
+                <div class="info">
+                  <p class="name">Fiat Cronos</p>
+                  <p class="meta">2022 · 38.000 km · Sedán · Nafta · Automática</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 21.500.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row reveal" data-body="hatchback" data-fuel="nafta" data-brand="peugeot" data-price="22000000">
+                <span class="plate">
+                  <img
+                    src="assets/peugeot_208_2.webp"
+                    alt="Peugeot 208 2021 azul, de perfil, estacionado en la calle"
+                  />
+                </span>
+                <div class="info">
+                  <p class="name">Peugeot 208</p>
+                  <p class="meta">2021 · 91.000 km · Hatchback · Nafta · Automática</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 22.000.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row reveal" data-body="sedan" data-fuel="nafta" data-brand="chevrolet" data-price="24500000">
+                <span class="plate">
+                  <img
+                    src="assets/chevrolet_cruze_1.webp"
+                    alt="Chevrolet Cruze 2019 plateado, tres cuartos delantero, en el playón"
+                  />
+                </span>
+                <div class="info">
+                  <p class="name">Chevrolet Cruze</p>
+                  <p class="meta">2019 · 62.000 km · Sedán · Nafta · Automática</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 24.500.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row reveal" data-body="suv" data-fuel="hibrido" data-brand="toyota" data-price="36500000">
+                <span class="plate">
+                  <img
+                    src="assets/toyota_corollacross_1.webp"
+                    alt="Toyota Corolla Cross 2023 roja, tres cuartos delantero, en el playón"
+                  />
+                </span>
+                <div class="info">
+                  <p class="name">Toyota Corolla Cross</p>
+                  <p class="meta">2023 · 24.000 km · SUV · Híbrido · Automática</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 36.500.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row reveal" data-body="pickup" data-fuel="diesel" data-brand="nissan" data-price="38500000">
+                <span class="plate">
+                  <img
+                    src="assets/nissan_frontier_2.webp"
+                    alt="Nissan Frontier 2020 blanca, tres cuartos delantero, en el salón"
+                  />
+                </span>
+                <div class="info">
+                  <p class="name">Nissan Frontier</p>
+                  <p class="meta">2020 · 105.000 km · Pick-up · Diésel · Manual</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 38.500.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row reveal" data-body="suv" data-fuel="nafta" data-brand="volkswagen" data-price="39500000">
+                <span class="plate">
+                  <img
+                    src="assets/volkswagen_taos_2025_1.webp"
+                    alt="Volkswagen Taos 2025 gris, tres cuartos delantero, en el playón"
+                  />
+                </span>
+                <div class="info">
+                  <p class="name">Volkswagen Taos</p>
+                  <p class="meta">2025 · 0 km · SUV · Nafta · Automática</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 39.500.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row reveal" data-body="suv" data-fuel="nafta" data-brand="chevrolet" data-price="39900000">
+                <span class="plate">
+                  <img
+                    src="assets/chevrolet_tracker_2025_1.webp"
+                    alt="Chevrolet Tracker 2025 blanca, tres cuartos delantero, en el playón"
+                  />
+                </span>
+                <div class="info">
+                  <p class="name">Chevrolet Tracker</p>
+                  <p class="meta">2025 · 0 km · SUV · Nafta · Automática</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 39.900.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row reveal" data-body="pickup" data-fuel="diesel" data-brand="ford" data-price="42000000">
+                <span class="plate">
+                  <img
+                    src="assets/ford_ranger_2.webp"
+                    alt="Ford Ranger 2021 roja, de costado, en el galpón"
+                  />
+                </span>
+                <div class="info">
+                  <p class="name">Ford Ranger</p>
+                  <p class="meta">2021 · 89.000 km · Pick-up · Diésel · Automática</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 42.000.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row reveal" data-body="pickup" data-fuel="diesel" data-brand="toyota" data-price="52000000">
+                <span class="plate">
+                  <img
+                    src="assets/toyota_hilux_3.webp"
+                    alt="Toyota Hilux 2022 plateada, de perfil, en el playón"
+                  />
+                </span>
+                <div class="info">
+                  <p class="name">Toyota Hilux</p>
+                  <p class="meta">2022 · 58.000 km · Pick-up · Diésel · Automática</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 52.000.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+
+              <li class="row reveal" data-body="pickup" data-fuel="diesel" data-brand="volkswagen" data-price="62000000">
+                <span class="plate">
+                  <img
+                    src="assets/volkswagen_amarok_2025_2.webp"
+                    alt="Volkswagen Amarok 2025 plateada, tres cuartos trasero, en el salón"
+                  />
+                </span>
+                <div class="info">
+                  <p class="name">Volkswagen Amarok</p>
+                  <p class="meta">2025 · 0 km · Pick-up · Diésel · Automática</p>
+                  <p class="pay">Aceptamos contado y BNA Más.</p>
+                  <p class="foot">
+                    <span class="price">$ 62.000.000</span>
+                    <a class="ficha" href="09-ficha-vidriera.html">Ver la ficha</a>
+                  </p>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- the visit card, on a photograph of the lot -->
+      <section class="visit wrap" id="visita" aria-labelledby="visita-title">
+        <div class="visit-media reveal">
+          <img
+            src="assets/ford_ranger_1.webp"
+            alt="Ford Ranger roja, tres cuartos delantero, en el galpón de la concesionaria"
+          />
+        </div>
+        <div class="visit-card reveal">
+          <h2 id="visita-title">Pasá por el playón</h2>
+          <div class="visit-list">
+            <p><strong>Dirección</strong>Calle de Ejemplo 123, Ciudad de Ejemplo</p>
+            <p><strong>Horarios</strong>Lunes a viernes de 9 a 18 · Sábados de 9 a 13</p>
+            <p><strong>Consultas</strong>WhatsApp +54 9 000 000 0000</p>
+          </div>
+          <a class="action" href="https://wa.me/5490000000000">Escribinos</a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p class="foot-name reveal">Autos Demo</p>
+      <div class="foot-grid reveal">
+        <p><strong>Ocho marcas</strong>Peugeot, Toyota, Renault, Fiat, Ford, Chevrolet, Nissan y Volkswagen.</p>
+        <p><strong>Qué hay</strong>Nafta, diésel e híbrido. 0 km y usados con service oficial.</p>
+        <p><strong>Dónde</strong>Calle de Ejemplo 123, Ciudad de Ejemplo.</p>
+      </div>
+      <p class="foot-note">Sitio de demostración. Los datos del stock son de ejemplo.</p>
+    </footer>
+
+    <script>
+      // The live thing: three facets and an order over the eighteen rows.
+      // Without script every row stays visible, which is the whole stock
+      // anyway, the count says so and nothing is hidden.
+      (function () {
+        var rows = Array.prototype.slice.call(document.querySelectorAll(".row"));
+        // The band's chips are the only buttons on this axis: the column states
+        // carrocería as a select, and the rows carry data-body as data too, so
+        // this selector has to name the band or a row click would filter.
+        var bodyButtons = Array.prototype.slice.call(
+          document.querySelectorAll(".filter button[data-body]")
+        );
+        var facets = Array.prototype.slice.call(document.querySelectorAll("[data-facet]"));
+        var count = document.querySelector(".count");
+        var vacio = document.getElementById("vacio");
+        var list = document.getElementById("rows");
+        var reset = document.getElementById("reset");
+        var calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+        var state = { body: "todos", fuel: "todos", brand: "todas", order: "precio-asc" };
+
+        function matches(row) {
+          if (state.body !== "todos" && row.dataset.body !== state.body) return false;
+          if (state.fuel !== "todos" && row.dataset.fuel !== state.fuel) return false;
+          if (state.brand !== "todas" && row.dataset.brand !== state.brand) return false;
+          return true;
+        }
+
+        function paint() {
+          var shown = 0;
+          rows.forEach(function (row) {
+            var ok = matches(row);
+            row.hidden = !ok;
+            if (ok) shown += 1;
+          });
+          // The band's chips and the column's select are the same axis in two
+          // places, so they are painted from one state and cannot drift.
+          bodyButtons.forEach(function (button) {
+            button.setAttribute("aria-pressed", String(button.dataset.body === state.body));
+          });
+          facets.forEach(function (select) {
+            select.value = state[select.dataset.facet];
+          });
+          count.textContent = shown + " de 18 en pantalla";
+          vacio.hidden = shown !== 0;
+          list.hidden = shown === 0;
+        }
+
+        // The order is a view of the same eighteen rows: the DOM is put back
+        // in price order instead of reversing a stale copy.
+        function sort() {
+          var dir = state.order === "precio-desc" ? -1 : 1;
+          rows
+            .slice()
+            .sort(function (a, b) {
+              return dir * (Number(a.dataset.price) - Number(b.dataset.price));
+            })
+            .forEach(function (row) {
+              list.appendChild(row);
+            });
+        }
+
+        bodyButtons.forEach(function (button) {
+          button.addEventListener("click", function () {
+            state.body = button.dataset.body;
+            paint();
+          });
+        });
+
+        facets.forEach(function (select) {
+          select.addEventListener("change", function () {
+            state[select.dataset.facet] = select.value;
+            if (select.dataset.facet === "order") sort();
+            paint();
+          });
+        });
+
+        reset.addEventListener("click", function () {
+          state.body = "todos";
+          state.fuel = "todos";
+          state.brand = "todas";
+          state.order = "precio-asc";
+          sort();
+          paint();
+          var head = document.getElementById("lista");
+          if (head) {
+            head.scrollIntoView({
+              block: "start",
+              behavior: calm.matches ? "auto" : "smooth"
+            });
+          }
+        });
+      })();
+
+      // Entrances: 07's recipe, once per element, settled well inside the
+      // first second after it comes into view.
+      (function () {
+        var items = Array.prototype.slice.call(document.querySelectorAll(".reveal"));
+        var calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+        if (!("IntersectionObserver" in window) || calm.matches) {
+          items.forEach(function (item) {
+            item.classList.add("is-in");
+          });
+          return;
+        }
+        var observer = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              if (!entry.isIntersecting) return;
+              var siblings = Array.prototype.filter.call(
+                entry.target.parentNode.children,
+                function (node) {
+                  return node.classList && node.classList.contains("reveal");
+                }
+              );
+              var index = siblings.indexOf(entry.target);
+              entry.target.style.transitionDelay = Math.min(index, 4) * 80 + "ms";
+              entry.target.classList.add("is-in");
+              observer.unobserve(entry.target);
+            });
+          },
+          { rootMargin: "0px 0px -10% 0px", threshold: 0 }
+        );
+        items.forEach(function (item) {
+          observer.observe(item);
+        });
+      })();
+    </script>
+  </body>
+</html>

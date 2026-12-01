@@ -3,6 +3,7 @@ import type { Tenant } from "@generated/prisma/client";
 import { composeSite, type SiteClient } from "@/site/compose";
 import type {
   OpeningHours,
+  SiteAssets,
   SiteDefinition,
   SiteIdentity,
   SiteSeo,
@@ -39,10 +40,36 @@ export function tenantSite(tenant: Tenant): SiteDefinition {
         tenant.brandForeground?.trim() || productDefaults.theme.brandForeground,
     },
     seo: tenantSeo(tenant),
-    // The dealer's own uploads arrive with the wizard (T5); until then every
-    // tenant renders the pack the product ships.
-    assets: productDefaults.assets,
+    assets: tenantAssets(tenant),
   } satisfies SiteClient);
+}
+
+/**
+ * The dealership's own mark once the wizard (T5) uploaded one, the product's pack
+ * until then.
+ *
+ * `Tenant.logoPath` is a path and nothing else — the row has no columns for the
+ * bitmap's size, and the wizard's upload pipeline does not measure it. Both
+ * surfaces that render the lockup (`SiteHeader`, the admin header) draw it with a
+ * fixed height and `w-auto`, so the width/height declared here are a **layout
+ * reservation**, not a description of the file: they keep the header from
+ * jumping while the image loads, and the browser still takes the aspect ratio
+ * from the bitmap itself. Inventing a width and forcing it would be the dishonest
+ * version — it squashes a square logo into the demo lockup's 9.4:1 box.
+ *
+ * The same path fills both slots: a dealership uploads one logo, and the
+ * collapsed mark is that logo rather than a monogram nobody supplied.
+ */
+function tenantAssets(tenant: Tenant): SiteAssets {
+  const logo = tenant.logoPath?.trim();
+
+  if (!logo) return productDefaults.assets;
+
+  return {
+    ...productDefaults.assets,
+    wordmark: { ...productDefaults.assets.wordmark, src: logo },
+    mark: { ...productDefaults.assets.mark, src: logo },
+  };
 }
 
 function tenantIdentity(tenant: Tenant): SiteIdentity {

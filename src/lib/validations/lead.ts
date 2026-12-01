@@ -2,6 +2,11 @@ import { LeadStatus } from "@generated/prisma/enums";
 
 import { MAX_ATTRIBUTION_LENGTH } from "@/lib/leads/attribution";
 import { LEAD_HONEYPOT_FIELD } from "@/lib/leads/honeypot";
+import {
+  MAX_TENANT_SLUG_LENGTH,
+  MIN_TENANT_SLUG_LENGTH,
+  TENANT_SLUG_PATTERN,
+} from "@/lib/tenants/slug";
 import { z } from "zod";
 
 /**
@@ -83,6 +88,14 @@ export const leadSubmitSchema = z.object({
     const clean = trimmed(value);
     return clean === "" ? undefined : clean;
   }, z.string().max(200).optional()),
+  // The dealership whose page rendered this form. Required, because the Referer
+  // header is not evidence: a crafted request carries whatever it wants. See
+  // the resolution comment in the route.
+  tenantSlug: z
+    .string()
+    .min(MIN_TENANT_SLUG_LENGTH, "No pudimos identificar la concesionaria")
+    .max(MAX_TENANT_SLUG_LENGTH)
+    .regex(TENANT_SLUG_PATTERN),
   attribution: leadAttributionSchema,
   // Consent is a checkbox, so the literal `true` is what a checked box sends.
   // The timestamp is recorded by the route from the server clock, never by the

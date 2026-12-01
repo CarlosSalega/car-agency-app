@@ -25,6 +25,9 @@ const car: JsonLdCar = {
 
 const options = {
   siteUrl: "https://example.com",
+  // The dealership's segment (`/{tenant}`, S3): the canonical URL of a car is
+  // inside its own dealership, never at the domain root.
+  basePath: "/autos-demo",
   dealerName: "Autos Demo",
   imageUrl: (key: string) => `https://cdn.example/${key}.webp`,
   fallbackImageUrl: "https://example.com/placeholder.webp",
@@ -43,7 +46,7 @@ describe("buildCarJsonLd", () => {
       "@type": "Vehicle",
       name: "Volkswagen Taos Highline 2025",
       sku: "car-1",
-      url: "https://example.com/autos/volkswagen-taos-2025",
+      url: "https://example.com/autos-demo/autos/volkswagen-taos-2025",
       brand: { "@type": "Brand", name: "Volkswagen" },
       model: "Taos",
       vehicleModelDate: "2025",
@@ -152,6 +155,23 @@ describe("buildCarJsonLd", () => {
       siteUrl: "https://example.com/",
     });
 
-    expect(jsonLd.url).toBe("https://example.com/autos/volkswagen-taos-2025");
+    expect(jsonLd.url).toBe(
+      "https://example.com/autos-demo/autos/volkswagen-taos-2025",
+    );
+  });
+
+  it("publishes the car's URL inside its own dealership, and the offer points at the same page", () => {
+    // Until T7 the URL was the domain root plus `/autos/{slug}`, a route that no
+    // longer exists: the markup named one page and the visitor landed on the
+    // product's home. Canonical, item page and offer have to agree.
+    const jsonLd = buildCarJsonLd(car, {
+      ...options,
+      basePath: "/otro-local",
+    }) as Record<string, unknown>;
+
+    expect(jsonLd.url).toBe(
+      "https://example.com/otro-local/autos/volkswagen-taos-2025",
+    );
+    expect((jsonLd.offers as Record<string, unknown>).url).toBe(jsonLd.url);
   });
 });

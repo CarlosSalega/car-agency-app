@@ -8,6 +8,7 @@ import type {
 import { prisma } from "@/lib/db";
 import { prismaSafe } from "@/lib/prisma-safe";
 import { stableStringify, CACHE_REVALIDATE, CACHE_TAGS } from "@/lib/cache";
+import { tenantWhere, type TenantScope } from "@/lib/tenants/context";
 
 export type CarListFilters = {
   brandId?: string;
@@ -78,7 +79,23 @@ export function buildWhere(filters: CarListFilters): Prisma.CarWhereInput {
   return where;
 }
 
+/**
+ * `buildWhere` plus the dealership whose public site is being served.
+ *
+ * Every public read goes through this, and the two halves are not optional:
+ * since S3 a dealership's site lives under `/{slug}`, and `Car.slug` is only
+ * unique per tenant, so a list without the tenant mixes two dealerships'
+ * inventory under one URL — and so does a cache without it, one layer earlier.
+ */
+export function buildPublicWhere(
+  tenantSlug: string,
+  filters: CarListFilters = {},
+): Prisma.CarWhereInput {
+  return { ...buildWhere(filters), tenant: { slug: tenantSlug } };
+}
+
 export async function getPublicCarsList(
+  tenantSlug: string,
   filters: CarListFilters,
   skip: number,
   take: number,
@@ -86,60 +103,67 @@ export async function getPublicCarsList(
   const filtersKey = stableStringify(filters);
 
   return unstable_cache(
-    async (f: CarListFilters, s: number, t: number) =>
+    async (tenant: string, f: CarListFilters, s: number, t: number) =>
       prismaSafe(() =>
         prisma.car.findMany({
-          where: buildWhere(f),
+          where: buildPublicWhere(tenant, f),
           include: { brand: true, model: true },
           orderBy: buildOrderBy(f.sort),
           skip: s,
           take: t,
         }),
       ),
-    [CACHE_TAGS.CARS, "cars-list", filtersKey, String(skip), String(take)],
+    // The tenant belongs in the key: without it the second dealership reads the
+    // first one's cached page, and the `where` above never runs.
+    [
+      CACHE_TAGS.CARS,
+      "cars-list",
+      tenantSlug,
+      filtersKey,
+      String(skip),
+      String(take),
+    ],
     {
       tags: [CACHE_TAGS.CARS],
       revalidate: CACHE_REVALIDATE.CARS_LIST,
     },
-  )(filters, skip, take);
+  )(tenantSlug, filters, skip, take);
 }
 
-export async function getPublicCarsCount(filters: CarListFilters) {
+export async function getPublicCarsCount(
+  tenantSlug: string,
+  filters: CarListFilters,
+) {
   const filtersKey = stableStringify(filters);
 
   return unstable_cache(
-    async (f: CarListFilters) =>
-      prismaSafe(() => prisma.car.count({ where: buildWhere(f) })),
-    [CACHE_TAGS.CARS, "cars-count", filtersKey],
+    async (tenant: string, f: CarListFilters) =>
+      prismaSafe(() =>
+        prisma.car.count({ where: buildPublicWhere(tenant, f) }),
+      ),
+    [CACHE_TAGS.CARS, "cars-count", tenantSlug, filtersKey],
     {
       tags: [CACHE_TAGS.CARS],
       revalidate: CACHE_REVALIDATE.CARS_LIST,
     },
-  )(filters);
+  )(tenantSlug, filters);
 }
 
 /**
- * One published car, optionally scoped to one dealership.
+ * One published car, inside the dealership whose URL names it.
  *
- * The scope matters since the public URLs became tenant-scoped (S3):
- * `Car.slug` is unique per tenant, so `/{slug}/autos/{car}` without the tenant
- * in the `where` could serve a different dealership's unit under the same path.
- * The parameter stays optional because the admin queries it by slug alone until
- * T6 gives the panel a session-scoped tenant.
+ * The scope is required since T7: `Car.slug` is unique per tenant, so
+ * `/{slug}/autos/{car}` resolved without it could serve a different
+ * dealership's unit under the same path. The public page passes the URL
+ * segment; the admin never reads a car through this query (it has its own
+ * `getAdminCarForEdit`, scoped by `TenantScope`).
  */
-export async function getPublicCarBySlug(slug: string, tenantSlug?: string) {
-  const tenantKey = tenantSlug ?? "";
-
+export async function getPublicCarBySlug(slug: string, tenantSlug: string) {
   return unstable_cache(
     async (s: string, tenant: string) =>
       prismaSafe(() =>
         prisma.car.findFirst({
-          where: {
-            slug: s,
-            ...(tenant ? { tenant: { slug: tenant } } : {}),
-            status: { in: ["AVAILABLE", "BY_APPOINTMENT"] },
-            deletedAt: null,
-          },
+          where: { slug: s, ...buildPublicWhere(tenant) },
           include: {
             brand: true,
             model: true,
@@ -149,17 +173,19 @@ export async function getPublicCarBySlug(slug: string, tenantSlug?: string) {
       ),
     // The tenant belongs in the key: without it the second dealership would read
     // the first one's cached car.
-    [CACHE_TAGS.CARS, "car-by-slug", tenantKey, slug],
+    [CACHE_TAGS.CARS, "car-by-slug", tenantSlug, slug],
     { tags: [CACHE_TAGS.CARS], revalidate: CACHE_REVALIDATE.CAR_DETAIL },
-  )(slug, tenantKey);
+  )(slug, tenantSlug);
 }
 
 /**
  * Every published car, with the slug of the dealership it belongs to.
  *
- * The tenant travels with the car because its public URL needs both halves
- * (`/{tenant}/autos/{slug}`) and `Car.slug` is only unique per tenant. It feeds
- * the sitemap and the detail route's `generateStaticParams`.
+ * The one public read that is deliberately NOT scoped to a single dealership:
+ * the sitemap lists every dealership's inventory, and `generateStaticParams`
+ * needs both halves of every car's URL. The tenant travels with the car because
+ * `Car.slug` is only unique per tenant, so `/{tenant}/autos/{slug}` is the only
+ * correct URL for each row.
  */
 export async function getPublicCarSlugs() {
   return unstable_cache(
@@ -185,23 +211,20 @@ export async function getPublicCarSlugs() {
   )();
 }
 
-export async function getPublicLatestCars(take: number) {
+export async function getPublicLatestCars(tenantSlug: string, take: number) {
   return unstable_cache(
-    async (t: number) =>
+    async (tenant: string, t: number) =>
       prismaSafe(() =>
         prisma.car.findMany({
-          where: {
-            status: { in: ["AVAILABLE", "BY_APPOINTMENT"] },
-            deletedAt: null,
-          },
+          where: buildPublicWhere(tenant),
           include: { brand: true, model: true },
           orderBy: { createdAt: "desc" },
           take: t,
         }),
       ),
-    [CACHE_TAGS.CARS, "latest-cars", String(take)],
+    [CACHE_TAGS.CARS, "latest-cars", tenantSlug, String(take)],
     { tags: [CACHE_TAGS.CARS], revalidate: CACHE_REVALIDATE.CARS_LIST },
-  )(take);
+  )(tenantSlug, take);
 }
 
 /**
@@ -225,9 +248,21 @@ export const adminCarsListArgs = {
   },
 } satisfies Prisma.CarDefaultArgs;
 
-export async function getAdminCarsList(skip: number, take: number) {
+/**
+ * The panel's listing, inside one dealership (T6).
+ *
+ * The scope is a parameter instead of a module-level read: these queries are
+ * called from server components that already resolved the caller, so the filter
+ * is one spread and there is no second place where "who is asking" is decided.
+ * Platform staff pass their platform scope and see every dealership, unchanged.
+ */
+export async function getAdminCarsList(
+  scope: TenantScope,
+  skip: number,
+  take: number,
+) {
   return prisma.car.findMany({
-    where: { deletedAt: null },
+    where: { ...tenantWhere(scope), deletedAt: null },
     orderBy: { createdAt: "desc" },
     skip,
     take,
@@ -235,9 +270,9 @@ export async function getAdminCarsList(skip: number, take: number) {
   });
 }
 
-export async function getAdminCarsCount() {
+export async function getAdminCarsCount(scope: TenantScope) {
   return prisma.car.count({
-    where: { deletedAt: null },
+    where: { ...tenantWhere(scope), deletedAt: null },
   });
 }
 
@@ -253,14 +288,26 @@ export const adminCarForEditArgs = {
   },
 } satisfies Prisma.CarDefaultArgs;
 
-export async function getAdminCarForEdit(id: string) {
-  return prisma.car.findUnique({
-    where: { id },
+/**
+ * One car for the edit form, scoped: another dealership's id is `null`, which
+ * the page turns into the same redirect a missing car gets.
+ */
+export async function getAdminCarForEdit(scope: TenantScope, id: string) {
+  return prisma.car.findFirst({
+    where: { id, ...tenantWhere(scope) },
     ...adminCarForEditArgs,
   });
 }
 
-export async function getAdminCarStats() {
+/**
+ * The dashboard's counters, inside one dealership.
+ *
+ * `Visit` carries a redundant `tenantId` (T1) exactly so traffic never has to be
+ * counted through the car, so the visit total is filtered by it too.
+ */
+export async function getAdminCarStats(scope: TenantScope) {
+  const inScope = tenantWhere(scope);
+
   const [
     totalCars,
     availableCars,
@@ -269,18 +316,20 @@ export async function getAdminCarStats() {
     soldCars,
     totalVisits,
   ] = await Promise.all([
-    prisma.car.count({ where: { deletedAt: null } }),
+    prisma.car.count({ where: { ...inScope, deletedAt: null } }),
     prisma.car.count({
-      where: { status: "AVAILABLE", deletedAt: null },
+      where: { ...inScope, status: "AVAILABLE", deletedAt: null },
     }),
     prisma.car.count({
-      where: { status: "BY_APPOINTMENT", deletedAt: null },
+      where: { ...inScope, status: "BY_APPOINTMENT", deletedAt: null },
     }),
     prisma.car.count({
-      where: { status: "RESERVED", deletedAt: null },
+      where: { ...inScope, status: "RESERVED", deletedAt: null },
     }),
-    prisma.car.count({ where: { status: "SOLD", deletedAt: null } }),
-    prisma.visit.count(),
+    prisma.car.count({
+      where: { ...inScope, status: "SOLD", deletedAt: null },
+    }),
+    prisma.visit.count({ where: inScope }),
   ]);
 
   return {

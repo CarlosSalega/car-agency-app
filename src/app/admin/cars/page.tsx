@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { CarsTable } from "@/components/cars";
 import { Button } from "@/components/ui/button";
+import { requireTenantScope } from "@/lib/auth/tenant-scope";
 import { getAdminCarsCount, getAdminCarsList } from "@/lib/queries/cars";
 
 const ITEMS_PER_PAGE = 12;
@@ -16,11 +17,13 @@ export default async function AdminCarsPage({
   const currentPage = Number(params.page) || 1;
   const skip = (currentPage - 1) * ITEMS_PER_PAGE;
 
-  const totalCars = await getAdminCarsCount();
+  const { scope } = await requireTenantScope();
+
+  const totalCars = await getAdminCarsCount(scope);
 
   const totalPages = Math.ceil(totalCars / ITEMS_PER_PAGE);
 
-  const cars = await getAdminCarsList(skip, ITEMS_PER_PAGE);
+  const cars = await getAdminCarsList(scope, skip, ITEMS_PER_PAGE);
 
   return (
     <div className="bg-background min-h-screen">

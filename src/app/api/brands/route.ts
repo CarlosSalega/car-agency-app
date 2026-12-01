@@ -3,10 +3,36 @@ import { NextResponse, type NextRequest } from "next/server";
 import { revalidateBrands } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  tenantWhere,
+  writeTenantId,
+  TENANT_ANCHOR_REQUIRED_MESSAGE,
+} from "@/lib/tenants/context";
+
+/**
+ * The catalogue's brands, scoped to the caller's dealership (T6).
+ *
+ * The list is ADMIN-only to write and session-scoped to read: a brand is
+ * tenant-owned since T1, and the car form fetches this endpoint to build its
+ * selects, so an unscoped read would list another dealership's catalogue into the
+ * form (and, through the form, into the picker of a car they can then not save).
+ */
 export async function GET() {
   try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    }
+
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
     const brands = await prisma.brand.findMany({
+      where: tenantWhere(resolved.scope),
       orderBy: { name: "asc" },
       include: {
         models: {
@@ -30,6 +56,22 @@ export async function POST(request: NextRequest) {
     if (!session || session.user.role !== "ADMIN") {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
+
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const tenantId = await writeTenantId(resolved.scope);
+
+    if (tenantId === null) {
+      return NextResponse.json(
+        { error: TENANT_ANCHOR_REQUIRED_MESSAGE },
+        { status: 409 },
+      );
+    }
+
     const data = await request.json();
     if (!data.name?.trim()) {
       return NextResponse.json(
@@ -37,9 +79,8 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    // Transitional single-tenant resolution (T6 replaces it with the session's
-    // tenant).
-    const tenantId = await getActiveTenantId();
+    // The composite unique from T1 stays: a brand name is unique per dealership,
+    // so the same name can exist in another one.
     const existingBrand = await prisma.brand.findUnique({
       where: { tenantId_name: { tenantId, name: data.name.trim() } },
     });

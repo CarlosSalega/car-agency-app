@@ -6,27 +6,53 @@ import { activeSite } from "@/site/active";
 import type { SiteDefinition } from "@/site/contract";
 
 /**
- * Fails when the product starts naming the client it serves.
+ * Fails when shipped code starts naming the dealership it serves.
  *
- * The product is **single tenant but resold**: one deployment per dealership, and
- * the next one is a copy of this repository with a different `src/site/<client>/`.
- * Every hardcoded business name, phone number or street is therefore a bug waiting
- * for client #2 — the deployment would show one dealership's name, phone and
- * address on another dealership's site.
+ * **What this guard covers now (T8, S6).** The old contract was "one deployment
+ * per dealership, and the dealership's identity is a package under
+ * `src/site/<client>/`". The SaaS pivot narrows it to the half a filesystem can
+ * see at all:
  *
- * This is the acceptance criterion of the white-label refactor, expressed as a
- * test so it cannot regress the first time somebody hardcodes a phone number
- * "just for this page".
+ * - Shipped code carries **no dealership literal** — no name, phone, e-mail,
+ *   street, domain or handle — outside `src/site/`. Every surface reads the
+ *   identity it renders from a composed `SiteDefinition`, which for the public
+ *   site is a `Tenant` row mapped by `src/lib/tenants/tenant-site.ts`. A literal
+ *   in a component, a route, or one of the new tenant modules is therefore a bug:
+ *   it would print one dealership's details on another dealership's page.
+ * - `src/site/` is the only place allowed to name anybody. It ships the demo
+ *   package the product builds against, and the seed copies that package into the
+ *   first `Tenant` row (`prisma/seed/repositories.ts`, `ensureSeedTenant`), so the
+ *   demo's own literals stay on the seam's side of the sweep.
  *
- * Three deliberate choices:
+ * **What this guard cannot cover, and where that guarantee lives instead.**
+ * Identity lives in `Tenant` rows in the database now, and a sweep of the
+ * repository cannot see a row: a database can always hold a literal, a stale
+ * phone or the wrong street, and this file will not fail on it. The runtime rules
+ * that carry that half of the contract are:
+ *
+ * 1. **`getPublicTenantBySlug` never falls back** (`src/lib/tenants/public-tenant.ts`).
+ *    A slug no `ACTIVE` tenant owns resolves to `null` and the caller renders the
+ *    404; it never falls back to the only tenant, and never to the demo package.
+ *    Its own test pins that.
+ * 2. **`tenantSite` never invents identity** (`src/lib/tenants/tenant-site.ts`).
+ *    An empty column falls back to the product's neutral defaults
+ *    (`src/site/product.ts`), never to the demo client's name, phone or street.
+ *    Its own test pins each fallback.
+ *
+ * Read together: code that stops reading the row, or hardcodes what a row says,
+ * fails here; a row that holds the wrong data is a data bug that only rules 1 and
+ * 2, and their tests, can fail on. This file is the code half of that pair and
+ * says so, so nobody weakens it looking for a guarantee it was never able to give.
+ *
+ * Three deliberate choices about the sweep itself:
  *
  * 1. **Tests are out of scope.** A fixture may name anybody; what matters is what
  *    ships.
  * 2. **The markers come from the active client, not from a list in this file.**
- *    The repository now ships a demo client and every deployment supplies its
- *    own, so a literal list would guard whichever client was current the day it
- *    was typed. Reading `activeSite` makes the same test guard the demo here and
- *    the real dealership in the deployment's own copy of this file, with the
+ *    The repository now ships a demo client and every deployment used to supply
+ *    its own, so a literal list would guard whichever client was current the day
+ *    it was typed. Reading `activeSite` makes the same test guard the demo here
+ *    and the real dealership in a deployment's own copy of this file, with the
  *    client's own name and phone. That is the trade: the markers can be silenced
  *    by emptying the client's identity, which is why the derivation has its own
  *    test below, and why the sweep and the positive control still run.
@@ -205,6 +231,26 @@ describe("the product does not know which client it serves", () => {
 
   it("sweeps something, so a broken glob cannot pass as a clean sweep", () => {
     expect(files.length).toBeGreaterThan(100);
+  });
+
+  it("sweeps the tenant modules, the new place identity could be hardcoded", () => {
+    const tenantDir = `${path.join(SRC, "lib", "tenants")}${path.sep}`;
+    const tenantModules = files
+      .filter((file) => file.startsWith(tenantDir))
+      .map((file) => path.relative(SRC, file));
+
+    // Since T2/T6 the identity a page renders comes from a `Tenant` row through
+    // these modules: `tenant-site.ts` is the only mapper from row to site, and
+    // `public-tenant.ts` is the only resolver of the row. If one of them
+    // hardcoded the demo's name "so the page has something to show", the sweep
+    // above is what has to notice — so this check keeps them inside the walk
+    // when a refactor moves them out of the tree it visits.
+    expect(tenantModules).toEqual(
+      expect.arrayContaining([
+        path.join("lib", "tenants", "tenant-site.ts"),
+        path.join("lib", "tenants", "public-tenant.ts"),
+      ]),
+    );
   });
 
   it("derives a marker for every fact a visitor could recognise", () => {

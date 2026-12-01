@@ -8,21 +8,29 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## White-label architecture (single tenant, resold)
+## Multi-tenant SaaS architecture
 
-This is one deployment per dealership, sold to several. There is **no `tenantId`**: the
-client is configuration that ships with the code.
+The product is a SaaS: dealerships self-serve (signup → wizard → their own site with a
+shareable link). Tenant data lives in the database; the domain home `/` is the product
+landing, and each dealership's public site is served under `/{tenant-slug}`.
 
-- **Client identity lives only in `src/site/<client>/`** — name, phone, address, domain,
-  social handle, brand colours, and the copy of the public pages.
-- The product imports `@/site/active`. Never import a client folder directly, and never read
-  `process.env` for brand data: the overrides are resolved once, in `src/site/compose.ts`.
-- Brand tokens come from `src/site/<client>/theme.css`, loaded through the stable path
-  `src/site/theme.css`. The neutral ramp stays in `src/app/globals.css`.
-- `src/site/__tests__/brand-leak.test.ts` fails when a client marker appears outside
-  `src/site/`. Do not weaken it to land a change; fix the code.
-- A missing or unknown site **must fail the build**. Falling back to a default client means
-  showing one dealership's name, phone and address on another dealership's site.
+- **Tenant identity lives in the `Tenant` table** — name, phone, address, Instagram,
+  brand colours, logo. Shipped code must carry no dealership literal outside `src/site/`;
+  `src/site/__tests__/brand-leak.test.ts` fails when a client marker appears outside it
+  (it guards code literals; the guarantee for data lives in the runtime rules:
+  `getPublicTenantBySlug` never falls back and `tenantSite` never invents identity).
+- **Every read and write of tenant-owned rows is scoped**: go through
+  `src/lib/tenants/context.ts` (`getTenantScope`/`tenantWhere`/`writeTenantId`) — ADMIN is
+  platform scope, OWNER/COLLABORATOR are their `User.tenantId`. Never stamp a tenant from
+  a client-controlled field without reading the resolution comment in the route (leads is
+  the reference case).
+- The theme/skin layer stays in `src/site/` (`theme.css`, the neutral ramp in
+  `src/app/globals.css`, the demo package as the product's default asset source).
+  `@/site/active` still serves the admin surface's build-time consumers; public pages
+  compose per request from the tenant row.
+- A slug that names no ACTIVE tenant **must 404, never fall back** — showing one
+  dealership's name, phone or address under another's URL is the defect the whole seam
+  exists to prevent.
 
 ## Database in the MVP phase
 

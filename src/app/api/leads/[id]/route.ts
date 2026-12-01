@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { resolveTenantScope, tenantWhere } from "@/lib/tenants/context";
 import { leadStatusUpdateSchema } from "@/lib/validations/lead";
 
 /**
@@ -38,6 +39,14 @@ export async function PATCH(
       );
     }
 
+    // Platform staff update any dealership's lead; a tenant user (when this gate
+    // widens past ADMIN) is confined to their own rows.
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
     const { id } = await params;
 
     let body: unknown;
@@ -64,7 +73,7 @@ export async function PATCH(
     // an emptied textarea clears the column instead of storing whitespace.
     const lead = await prisma.$transaction(async (tx) => {
       const existing = await tx.lead.findUnique({
-        where: { id },
+        where: { id, ...tenantWhere(resolved.scope) },
         select: { id: true, tenantId: true },
       });
 

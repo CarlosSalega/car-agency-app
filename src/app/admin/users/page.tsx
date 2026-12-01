@@ -2,18 +2,20 @@ import { redirect } from "next/navigation";
 
 import { UsersTable } from "@/components/users";
 import { prisma } from "@/lib/db";
-import { requireAuthSession } from "@/lib/auth";
+import { requireTenantScope } from "@/lib/auth/tenant-scope";
+import { tenantWhere } from "@/lib/tenants/context";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminUsersPage() {
-  const session = await requireAuthSession();
+  const { session, scope } = await requireTenantScope();
 
   if (session.user.role !== "ADMIN") {
     redirect("/admin");
   }
 
   const users = await prisma.user.findMany({
+    where: tenantWhere(scope),
     orderBy: { createdAt: "desc" },
     select: {
       id: true,

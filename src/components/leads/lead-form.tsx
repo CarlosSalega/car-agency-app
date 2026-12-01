@@ -26,6 +26,9 @@ type FieldErrors = Partial<Record<string, string[]>>;
 interface LeadFormProps {
   carSlug: string;
   carTitle: string;
+  /** The dealership whose page rendered this form. The server resolves the
+   * tenant from it; the page sets it, the visitor never types it. */
+  tenantSlug: string;
 }
 
 const initialValues = {
@@ -37,7 +40,7 @@ const initialValues = {
   [LEAD_HONEYPOT_FIELD]: "",
 };
 
-export function LeadForm({ carSlug, carTitle }: LeadFormProps) {
+export function LeadForm({ carSlug, carTitle, tenantSlug }: LeadFormProps) {
   const [values, setValues] = useState(initialValues);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -69,6 +72,7 @@ export function LeadForm({ carSlug, carTitle }: LeadFormProps) {
         body: JSON.stringify({
           ...values,
           carSlug,
+          tenantSlug,
           attribution: readAttribution(),
         }),
       });

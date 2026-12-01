@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Autos Demo — El playón, copiado de la referencia</title>
+    <script>
+      document.documentElement.classList.add("js");
+    </script>
+    <style>
+      /* ─────────────────────────────────────────────────────────────
+         Board 10: the owner's capture, structure for structure.
+         Owner's words (L11): a literal copy of the reference, in the
+         palette the redesign already uses, on its own board.
+
+         Nothing about the composition moves from the capture:
+           · an oversized two-line logo at the left, with four
+             quick-contact units on filled circles beside it;
+           · one navigation row of eight items with thin vertical
+             separators;
+           · a hero photograph with the claim printed over its upper
+             left and three carousel dots at its lower right;
+           · a row of three identical offer cards;
+           · a right column of six vehicles, each photo with its
+             name centred underneath, separated by thin rules.
+
+         One thing changes: the palette, taken whole from
+         07-vidriera-indexada (the tokens the redesign already carries).
+         The capture's white bars, white cards and light page become
+         --panel surfaces on the --ground page; its blue button becomes
+         --brand.
+
+         The board is expected to trip the house rules on purpose — the
+         icon circles, the identical cards, the claim over the picture,
+         the carousel dots, the divider rules and the print-catalogue
+         logo are the exercise, not an apology. Its gates are recorded
+         as delivered and the --allow run is reported beside them.
+
+         One content substitution is forced by the data, not by taste:
+         the capture's "Lease for $199/mo" becomes the car's real price
+         plus its real payment methods, because Car has no installments
+         field and a monthly quota would be invented proof.
+
+         Faces: the system grotesk stands in for the dealt display face,
+         because an artboard may not load a remote font (L3, L6).
+         Colours of the six photographs are told in their alt text only:
+         five of them differ from the seed's colour field (L9), so no
+         visible caption on this board states a colour.
+         ───────────────────────────────────────────────────────────── */
+      :root {
+        --ground: #14161a;
+        --panel: #1b1e23;
+        --ink: #f2f2ef;
+        --ink-2: #a9adb4;
+        --brand: #1d4ed8;
+        --brand-ink: #ffffff;
+        --line: #2a2e34;
+        --gutter: 26px;
+        --face: "Helvetica Neue", Helvetica, Arial, "Segoe UI", Roboto, system-ui, sans-serif;
+        --t-xs: 0.875rem;
+        --t-sm: 1rem;
+        --t-md: 1.125rem;
+        --t-fig: 1.75rem;
+        --t-mark: clamp(2rem, 3.4vw, 3rem);
+        --t-claim: clamp(2.375rem, 4.5vw, 4rem);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        color-scheme: dark;
+      }
+
+      body {
+        margin: 0;
+        background: var(--ground);
+        color: var(--ink);
+        font-family: var(--face);
+        font-size: var(--t-sm);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      a {
+        color: inherit;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.22em;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 3px;
+      }
+
+      h1,
+      h2,
+      p,
+      figure,
+      ul {
+        margin: 0;
+      }
+
+      ul {
+        padding: 0;
+        list-style: none;
+      }
+
+      .page {
+        padding: 0 var(--gutter);
+      }
+
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ── the masthead: the print-catalogue logo, then the capture's
+             four icon units ──────────────────────────────────────── */
+      .masthead {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 18px 40px;
+        padding-top: 20px;
+        padding-bottom: 16px;
+      }
+
+      .mark {
+        display: block;
+        text-decoration: none;
+        line-height: 1;
+      }
+
+      .mark-name {
+        display: block;
+        font-size: var(--t-mark);
+        font-weight: 700;
+        letter-spacing: -0.035em;
+        line-height: 0.9;
+      }
+
+      .mark-sub {
+        display: block;
+        padding-top: 7px;
+        font-size: var(--t-md);
+        color: var(--ink-2);
+        letter-spacing: 0.01em;
+        line-height: 1.1;
+      }
+
+      .quick {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: start;
+        gap: 12px 34px;
+      }
+
+      .quick-unit {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr);
+        grid-template-areas:
+          "icon label"
+          "icon detail";
+        align-items: center;
+        column-gap: 10px;
+      }
+
+      .quick-icon {
+        grid-area: icon;
+        align-self: start;
+        margin-top: 1px;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: var(--brand);
+        color: var(--brand-ink);
+        display: grid;
+        place-items: center;
+      }
+
+      .quick-icon svg {
+        width: 19px;
+        height: 19px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .quick-label {
+        grid-area: label;
+        font-size: var(--t-xs);
+        font-weight: 700;
+        line-height: 1.25;
+      }
+
+      .quick-detail {
+        grid-area: detail;
+        font-size: var(--t-xs);
+        color: var(--ink-2);
+        line-height: 1.25;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .quick-detail a {
+        color: var(--ink);
+        text-decoration: none;
+      }
+
+      .quick-detail a:hover,
+      .quick-detail a:focus-visible {
+        text-decoration: underline;
+      }
+
+      /* ── the capture's eight-item navigation, one row, separated
+             by thin vertical rules ───────────────────────────────── */
+      .nav {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: stretch;
+        background: var(--panel);
+        font-size: var(--t-xs);
+      }
+
+      .nav > li {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: center;
+        justify-content: center;
+        padding: 13px 14px;
+      }
+
+      .nav > li + li {
+        border-left: 1px solid var(--line);
+      }
+
+      .nav a {
+        text-decoration: none;
+        color: var(--ink);
+      }
+
+      .nav a:hover,
+      .nav a:focus-visible {
+        text-decoration: underline;
+      }
+
+      .nav .quiet {
+        color: var(--ink-2);
+      }
+
+      /* ── the capture's grid: three quarters left, one quarter right ── */
+      .board {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+        gap: 22px;
+        align-items: start;
+        padding-top: 22px;
+      }
+
+      /* the hero: the photograph, the claim printed on it, the dots */
+      .hero {
+        position: relative;
+        overflow: hidden;
+        background: var(--panel);
+        aspect-ratio: 23 / 10;
+      }
+
+      .hero img {
+        /* the frame keeps the car's roof: 21:10 crops this close-up more
+           tightly than the photograph was shot, so the window sits high */
+        object-position: 50% 20%;
+        transform: scale(1.03);
+        animation: drift 22s ease-in-out infinite alternate;
+      }
+
+      @keyframes drift {
+        from {
+          transform: scale(1.03) translate3d(0, 0, 0);
+        }
+        to {
+          transform: scale(1.08) translate3d(0, -1%, 0);
+        }
+      }
+
+      /* A neutral scrim under the claim, the one gradient the house rules allow. */
+      .hero::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(100deg, rgb(20 22 26 / 92%), rgb(20 22 26 / 58%) 46%, rgb(20 22 26 / 0%) 76%); /* taste-skill-ignore */
+      }
+
+      .hero-type {
+        position: absolute;
+        top: 24px;
+        left: 28px;
+        max-width: 60%;
+        z-index: 1;
+      }
+
+      .hero-model {
+        font-size: var(--t-xs);
+        letter-spacing: 0.02em;
+        line-height: 1.3;
+      }
+
+      .claim {
+        padding-top: 8px;
+        font-size: var(--t-claim);
+        font-weight: 700;
+        line-height: 0.94;
+        letter-spacing: -0.035em;
+      }
+
+      .hero-note {
+        padding-top: 14px;
+        font-size: var(--t-md);
+        max-width: 42ch;
+      }
+
+      .dots {
+        position: absolute;
+        right: 14px;
+        bottom: 8px;
+        z-index: 2;
+        display: flex;
+        gap: 2px;
+      }
+
+      .dot {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--ink);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+      }
+
+      .dot span {
+        display: block;
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: rgb(242 242 239 / 58%);
+        transition: background-color 140ms ease;
+      }
+
+      .dot[aria-pressed="true"] span {
+        background: var(--ink);
+      }
+
+      /* the three identical offer cards, exactly the capture's anatomy */
+      .offers {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+        padding: 18px 0 0;
+      }
+
+      .offer {
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .offer-media {
+        aspect-ratio: 3 / 2;
+        overflow: hidden;
+      }
+
+      .offer-media img {
+        object-position: 50% 25%;
+      }
+
+      .offer-body {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 14px 16px 16px;
+        flex: 1;
+      }
+
+      .offer-name {
+        font-size: var(--t-sm);
+        font-weight: 700;
+        line-height: 1.3;
+        /* two lines reserved so the figure sits on one line across the row */
+        min-height: 2.6em;
+      }
+
+      .offer-trim {
+        font-size: var(--t-xs);
+        color: var(--ink-2);
+        line-height: 1.35;
+      }
+
+      .offer-price {
+        font-size: var(--t-fig);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+      }
+
+      .offer-pay {
+        font-size: var(--t-xs);
+        color: var(--ink-2);
+        line-height: 1.35;
+      }
+
+      .offer-cta {
+        margin-top: auto;
+        padding: 12px 14px;
+        background: var(--brand);
+        color: var(--brand-ink);
+        font-size: var(--t-xs);
+        font-weight: 700;
+        text-align: center;
+        text-decoration: none;
+        transition: background-color 140ms ease;
+      }
+
+      .offer-cta:hover {
+        background: color-mix(in srgb, var(--brand) 86%, var(--ink));
+      }
+
+      /* the index column: six vehicles, photo over a centred name,
+         separated by thin rules */
+      .playon-list {
+        display: grid;
+      }
+
+      .playon-item + .playon-item {
+        border-top: 1px solid var(--line);
+      }
+
+      .playon-item {
+        padding: 8px 0;
+      }
+
+      .playon-media {
+        height: 92px;
+        overflow: hidden;
+        background: var(--panel);
+      }
+
+      .playon-media img {
+        object-position: 50% 38%;
+      }
+
+      .playon-name {
+        display: block;
+        padding-top: 6px;
+        font-size: var(--t-sm);
+        font-weight: 700;
+        text-align: center;
+        line-height: 1.3;
+      }
+
+      .playon-price {
+        display: block;
+        font-size: var(--t-xs);
+        color: var(--ink-2);
+        text-align: center;
+        line-height: 1.3;
+      }
+
+      /* ── entrance: the house's reveal, gated on script so an
+             unscripted visit renders the finished board ─────────── */
+      html.js .reveal {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+
+      html.js .reveal.is-in {
+        opacity: 1;
+        transform: none;
+        transition: opacity 520ms ease, transform 520ms ease;
+      }
+
+      /* ── the same composition narrowed: nothing may overflow, and
+             no type may shrink below the readable floor ──────────── */
+      @media (max-width: 1024px) {
+        .board {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0;
+        }
+
+        .playon-list {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          column-gap: 22px;
+          padding-top: 22px;
+        }
+
+        .playon-item {
+          border-top: 1px solid var(--line);
+        }
+
+        .playon-media {
+          height: auto;
+          aspect-ratio: 16 / 9;
+        }
+      }
+
+      @media (max-width: 1199px) {
+        .masthead {
+          align-items: flex-start;
+        }
+
+        .quick {
+          flex: 1 1 100%;
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 12px 22px;
+        }
+      }
+
+      @media (max-width: 900px) {
+        .quick {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 14px 16px;
+        }
+
+        .quick-unit {
+          grid-template-columns: 30px minmax(0, 1fr);
+        }
+
+        .quick-icon {
+          width: 30px;
+          height: 30px;
+        }
+      }
+
+      @media (max-width: 720px) {
+        :root {
+          --gutter: 20px;
+        }
+
+        .hero {
+          aspect-ratio: 4 / 3;
+        }
+
+        .hero-type {
+          top: 18px;
+          left: 18px;
+          max-width: 82%;
+        }
+
+        .hero-note {
+          font-size: var(--t-sm);
+          padding-top: 10px;
+        }
+
+        .offers {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .offer-name {
+          min-height: 0;
+        }
+
+        .offer-media {
+          aspect-ratio: 16 / 9;
+        }
+
+        .playon-list {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      @media (max-width: 640px) {
+        .nav {
+          font-size: 0.8125rem;
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+
+        .nav > li {
+          justify-content: center;
+          padding: 11px 4px;
+          text-align: center;
+        }
+
+        .nav > li:nth-child(4n + 1) {
+          border-left: 0;
+        }
+
+        .nav > li:nth-child(n + 5) {
+          border-top: 1px solid var(--line);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+
+        html.js .reveal {
+          opacity: 1;
+          transform: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page" id="inicio">
+      <!-- the logo and the capture's four icon units -->
+      <header class="masthead">
+        <a class="mark reveal" href="#inicio">
+          <span class="mark-name">Autos Demo</span>
+          <span class="mark-sub">y el playón</span>
+        </a>
+
+        <ul class="quick">
+          <li class="quick-unit reveal">
+            <span class="quick-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M6.8 3.6h3.1l1.4 3.5-2 1.6a10.6 10.6 0 0 0 5.9 5.9l1.6-2 3.5 1.4v3.1a2 2 0 0 1-2.1 2A16.2 16.2 0 0 1 3.9 5.7a2 2 0 0 1 2.1-2.1Z"
+                />
+              </svg>
+            </span>
+            <span class="quick-label">Ventas</span>
+            <span class="quick-detail"><a href="tel:+5490000000000">+54 9 000 000 0000</a></span>
+          </li>
+          <li class="quick-unit reveal">
+            <span class="quick-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M15 3.6a5 5 0 0 0-4 7.4l-6.6 6.6 2.4 2.4 6.6-6.6a5 5 0 0 0 6.2-7l-3.1 3.1-2.6-.7-.7-2.6 3.1-3.1a5 5 0 0 0-1.3-.5Z" />
+              </svg>
+            </span>
+            <span class="quick-label">Service</span>
+            <span class="quick-detail"><a href="tel:+5490000000000">+54 9 000 000 0000</a></span>
+          </li>
+          <li class="quick-unit reveal">
+            <span class="quick-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 3.4 19.6 7v10L12 20.6 4.4 17V7L12 3.4Z" />
+                <path d="M4.4 7 12 10.6 19.6 7M12 10.6v10" />
+              </svg>
+            </span>
+            <span class="quick-label">Repuestos</span>
+            <span class="quick-detail"><a href="tel:+5490000000000">+54 9 000 000 0000</a></span>
+          </li>
+          <li class="quick-unit reveal">
+            <span class="quick-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 3.4c3.3 0 6 2.7 6 6 0 4.4-6 11.2-6 11.2S6 13.8 6 9.4c0-3.3 2.7-6 6-6Z" />
+                <circle cx="12" cy="9.4" r="2.2" />
+              </svg>
+            </span>
+            <span class="quick-label">Cómo llegar</span>
+            <span class="quick-detail">Calle de Ejemplo 123, Ciudad de Ejemplo</span>
+          </li>
+        </ul>
+      </header>
+
+      <!-- the capture's navigation: eight items, one row, thin rules between -->
+      <nav aria-label="Principal">
+        <ul class="nav reveal">
+          <li><a href="#inicio">Inicio</a></li>
+          <li><a href="#ofertas">0 km</a></li>
+          <li><a href="#playon">Usados</a></li>
+          <li><a href="#ofertas">Ofertas</a></li>
+          <!-- the four sections this product has no page for stay text, so the
+               navigation never points at a route that does not exist -->
+          <li><span class="quiet">Financiación</span></li>
+          <li><span class="quiet">Service</span></li>
+          <li><span class="quiet">Repuestos</span></li>
+          <li><span class="quiet">Nosotros</span></li>
+        </ul>
+      </nav>
+
+      <div class="board">
+        <div>
+          <!-- the hero: the claim printed over the photograph -->
+          <section class="hero reveal" aria-labelledby="claim">
+            <img
+              class="hero-photo"
+              src="assets/volkswagen_taos_2025_1.webp"
+              alt="Volkswagen Taos gris, vista tres cuartos delantera, junto a un galpón de chapa"
+            />
+            <div class="hero-type">
+              <p class="hero-model" id="hero-model">Volkswagen Taos 2025</p>
+              <h1 class="claim" id="claim">Dieciocho autos<br />en el playón</h1>
+            </div>
+            <div class="dots" role="group" aria-label="Fotos de los 0 km">
+              <button type="button" class="dot" aria-pressed="true" aria-label="Volkswagen Taos 2025">
+                <span></span>
+              </button>
+              <button type="button" class="dot" aria-pressed="false" aria-label="Volkswagen Amarok 2025">
+                <span></span>
+              </button>
+              <button type="button" class="dot" aria-pressed="false" aria-label="Chevrolet Tracker 2025">
+                <span></span>
+              </button>
+            </div>
+          </section>
+
+          <!-- the three identical offer cards -->
+          <ul class="offers reveal" id="ofertas">
+            <li class="offer reveal">
+              <div class="offer-media">
+                <img
+                  src="assets/volkswagen_taos_2025_1.webp"
+                  alt="Volkswagen Taos gris, vista tres cuartos delantera, junto a un galpón de chapa"
+                />
+              </div>
+              <div class="offer-body">
+                <p class="offer-name">Volkswagen Taos 2025</p>
+                <p class="offer-trim">0 km · Nafta · Automática</p>
+                <p class="offer-price num">$ 39.500.000</p>
+                <p class="offer-pay">Aceptamos contado y BNA+.</p>
+                <a class="offer-cta" href="https://wa.me/5490000000000" aria-label="Consultar por el Volkswagen Taos 2025">
+                  Consultar
+                </a>
+              </div>
+            </li>
+            <li class="offer reveal">
+              <div class="offer-media">
+                <img
+                  src="assets/volkswagen_amarok_2025_2.webp"
+                  alt="Volkswagen Amarok plateada, vista trasera, adentro del salón"
+                />
+              </div>
+              <div class="offer-body">
+                <p class="offer-name">Volkswagen Amarok 2025</p>
+                <p class="offer-trim">0 km · Diésel · Automática</p>
+                <p class="offer-price num">$ 62.000.000</p>
+                <p class="offer-pay">Aceptamos contado, crédito prendario y permuta.</p>
+                <a class="offer-cta" href="https://wa.me/5490000000000" aria-label="Consultar por el Volkswagen Amarok 2025">
+                  Consultar
+                </a>
+              </div>
+            </li>
+            <li class="offer reveal">
+              <div class="offer-media">
+                <img
+                  src="assets/chevrolet_tracker_2025_1.webp"
+                  alt="Chevrolet Tracker blanca, vista tres cuartos delantera, delante del salón"
+                />
+              </div>
+              <div class="offer-body">
+                <p class="offer-name">Chevrolet Tracker 2025</p>
+                <p class="offer-trim">0 km · Nafta · Automática</p>
+                <p class="offer-price num">$ 39.900.000</p>
+                <p class="offer-pay">Aceptamos contado, BNA+ y tarjeta de crédito.</p>
+                <a class="offer-cta" href="https://wa.me/5490000000000" aria-label="Consultar por el Chevrolet Tracker 2025">
+                  Consultar
+                </a>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- the capture's right column: six vehicles, rules between them -->
+        <aside id="playon" aria-label="Los seis autos del playón">
+          <ul class="playon-list">
+            <li class="playon-item reveal">
+              <figure>
+                <div class="playon-media">
+                  <img
+                    src="assets/volkswagen_taos_2025_1.webp"
+                    alt="Volkswagen Taos gris, vista tres cuartos delantera, junto a un galpón de chapa"
+                  />
+                </div>
+                <figcaption>
+                  <span class="playon-name">Volkswagen Taos 2025</span>
+                </figcaption>
+              </figure>
+            </li>
+            <li class="playon-item reveal">
+              <figure>
+                <div class="playon-media">
+                  <img
+                    src="assets/volkswagen_amarok_2025_2.webp"
+                    alt="Volkswagen Amarok plateada, vista trasera, adentro del salón"
+                  />
+                </div>
+                <figcaption>
+                  <span class="playon-name">Volkswagen Amarok 2025</span>
+                </figcaption>
+              </figure>
+            </li>
+            <li class="playon-item reveal">
+              <figure>
+                <div class="playon-media">
+                  <img
+                    src="assets/chevrolet_tracker_2025_1.webp"
+                    alt="Chevrolet Tracker blanca, vista tres cuartos delantera, delante del salón"
+                  />
+                </div>
+                <figcaption>
+                  <span class="playon-name">Chevrolet Tracker 2025</span>
+                </figcaption>
+              </figure>
+            </li>
+            <li class="playon-item reveal">
+              <figure>
+                <div class="playon-media">
+                  <img
+                    src="assets/toyota_hilux_3.webp"
+                    alt="Toyota Hilux plateada, de perfil, estacionada en un playón de asfalto"
+                  />
+                </div>
+                <figcaption>
+                  <span class="playon-name">Toyota Hilux 2022</span>
+                </figcaption>
+              </figure>
+            </li>
+            <li class="playon-item reveal">
+              <figure>
+                <div class="playon-media">
+                  <img
+                    src="assets/toyota_corollacross_1.webp"
+                    alt="Toyota Corolla Cross roja, vista tres cuartos delantera, sobre una entrada de grava"
+                  />
+                </div>
+                <figcaption>
+                  <span class="playon-name">Toyota Corolla Cross 2023</span>
+                </figcaption>
+              </figure>
+            </li>
+            <li class="playon-item reveal">
+              <figure>
+                <div class="playon-media">
+                  <img
+                    src="assets/ford_ranger_1.webp"
+                    alt="Ford Ranger anaranjada, vista tres cuartos delantera, adentro de un garaje"
+                  />
+                </div>
+                <figcaption>
+                  <span class="playon-name">Ford Ranger 2021</span>
+                </figcaption>
+              </figure>
+            </li>
+          </ul>
+        </aside>
+      </div>
+    </div>
+
+    <script>
+      // The capture's carousel dots, wired to the three 0 km cars on this page.
+      // Without script the first photograph and its model line stay as they are.
+      (function () {
+        var slides = [
+          {
+            src: "assets/volkswagen_taos_2025_1.webp",
+            alt: "Volkswagen Taos gris, vista tres cuartos delantera, junto a un galpón de chapa",
+            model: "Volkswagen Taos 2025"
+          },
+          {
+            src: "assets/volkswagen_amarok_2025_2.webp",
+            alt: "Volkswagen Amarok plateada, vista trasera, adentro del salón",
+            model: "Volkswagen Amarok 2025"
+          },
+          {
+            src: "assets/chevrolet_tracker_2025_1.webp",
+            alt: "Chevrolet Tracker blanca, vista tres cuartos delantera, delante del salón",
+            model: "Chevrolet Tracker 2025"
+          }
+        ];
+        var dots = Array.prototype.slice.call(document.querySelectorAll(".dot"));
+        var photo = document.querySelector(".hero-photo");
+        var model = document.getElementById("hero-model");
+        if (!photo || !model || !dots.length) return;
+        dots.forEach(function (dot, index) {
+          dot.addEventListener("click", function () {
+            var slide = slides[index];
+            if (!slide) return;
+            photo.src = slide.src;
+            photo.alt = slide.alt;
+            model.textContent = slide.model;
+            dots.forEach(function (other, i) {
+              other.setAttribute("aria-pressed", String(i === index));
+            });
+          });
+        });
+      })();
+
+      // Entrances: each block arrives once, in reading order. Without script the
+      // html.js gate leaves every block in place, and reduced motion shows the
+      // finished board instead of an empty one.
+      (function () {
+        var items = Array.prototype.slice.call(document.querySelectorAll(".reveal"));
+        var calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+        if (calm.matches || !("IntersectionObserver" in window)) {
+          items.forEach(function (item) {
+            item.classList.add("is-in");
+          });
+          return;
+        }
+        var observer = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              if (!entry.isIntersecting) return;
+              var siblings = Array.prototype.filter.call(
+                entry.target.parentNode.children,
+                function (node) {
+                  return node.classList && node.classList.contains("reveal");
+                }
+              );
+              var index = siblings.indexOf(entry.target);
+              entry.target.style.transitionDelay = Math.min(index, 5) * 70 + "ms";
+              entry.target.classList.add("is-in");
+              observer.unobserve(entry.target);
+            });
+          },
+          { rootMargin: "0px 0px -8% 0px", threshold: 0 }
+        );
+        items.forEach(function (item) {
+          observer.observe(item);
+        });
+      })();
+    </script>
+  </body>
+</html>

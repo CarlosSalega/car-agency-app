@@ -2,7 +2,11 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  writeTenantId,
+  TENANT_ANCHOR_REQUIRED_MESSAGE,
+} from "@/lib/tenants/context";
 
 export async function GET(
   request: NextRequest,
@@ -49,6 +53,23 @@ export async function PUT(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    // Settings are platform-level rows (no `tenantId`); the audit entry is
+    // anchored to the dealership the platform operates on.
+    const logTenantId = await writeTenantId(resolved.scope);
+
+    if (logTenantId === null) {
+      return NextResponse.json(
+        { error: TENANT_ANCHOR_REQUIRED_MESSAGE },
+        { status: 409 },
+      );
+    }
+
     const { key } = await params;
     const data = await request.json();
 
@@ -77,9 +98,7 @@ export async function PUT(
         action: "UPDATE",
         entity: "Settings",
         entityId: setting.id,
-        // Settings are platform-level; the audit entry still needs a tenant
-        // under today's schema (transitional resolution, T6).
-        tenantId: await getActiveTenantId(),
+        tenantId: logTenantId,
         userId: session.user.id,
       },
     });
@@ -111,6 +130,21 @@ export async function DELETE(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const logTenantId = await writeTenantId(resolved.scope);
+
+    if (logTenantId === null) {
+      return NextResponse.json(
+        { error: TENANT_ANCHOR_REQUIRED_MESSAGE },
+        { status: 409 },
+      );
+    }
+
     const { key } = await params;
 
     const setting = await prisma.settings.findUnique({
@@ -133,7 +167,7 @@ export async function DELETE(
         action: "DELETE",
         entity: "Settings",
         entityId: setting.id,
-        tenantId: await getActiveTenantId(),
+        tenantId: logTenantId,
         userId: session.user.id,
       },
     });

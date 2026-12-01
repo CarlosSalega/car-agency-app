@@ -16,7 +16,8 @@ const lead = {
   email: "ana@ejemplo.com",
   message: "¿Está disponible?",
   carTitle: "Volkswagen Taos 2025",
-  carSlug: "volkswagen-taos-2025",
+  carUrl: "https://concesionaria.example/autos-demo/autos/volkswagen-taos-2025",
+  adminUrl: "https://concesionaria.example/admin",
 };
 
 function harness(
@@ -91,7 +92,7 @@ describe("notifyNewLead", () => {
 
     await notifyNewLead(lead, deps);
 
-    expect(sent[0].html).toContain("/autos/volkswagen-taos-2025");
+    expect(sent[0].html).toContain("/autos-demo/autos/volkswagen-taos-2025");
     // `/admin/leads` arrives with T1.4; the test pins the page that exists today
     // so the notification cannot ship pointing at a 404.
     expect(sent[0].html).toContain("/admin");

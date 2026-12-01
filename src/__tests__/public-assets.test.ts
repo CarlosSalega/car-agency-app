@@ -13,12 +13,18 @@ import { describe, expect, it } from "vitest";
  * then the image is already blank for every visitor.
  *
  * Only paths with a media/file extension are considered, so route strings like
- * `/autos` or `/api/cars` are out of scope by construction.
+ * `/autos` or `/api/cars` are out of scope by construction. A review's
+ * `photoPath` is a database column a human types, not a reference this file can
+ * see; the review form's own validation owns that.
  *
- * `prisma/seed` is swept too, and that is not scope creep: a testimonial's photo
- * arrives as a database column now, so a typo in the seed's review data ships as
- * a blank avatar exactly the way the navbar one did, while nothing in `src/` ever
- * mentions the path. `prisma/generated` is a build output and stays out.
+ * `prisma/seed` is swept too, and that is not scope creep: what the seed writes
+ * into the database is a reference `src/` may never mention. It contributes no
+ * reference today — the catalogue's image manifest lists bare filenames that
+ * `prisma/seed/images.ts` resolves against `public/autos`, and the demo seed seeds
+ * no reviews (they are created through the admin) — so that half of the sweep is
+ * future-facing. It stays because the day the seed writes an absolute path again,
+ * a typo there is a blank image that no line in `src/` can reveal.
+ * `prisma/generated` is a build output and stays out.
  */
 const SRC = path.resolve(__dirname, "..");
 const SEED = path.resolve(__dirname, "../../prisma/seed");

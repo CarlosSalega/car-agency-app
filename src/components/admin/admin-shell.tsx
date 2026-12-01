@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { AdminSidebar } from "@/components/admin";
+import { AdminSidebar, type AdminDealership } from "@/components/admin";
 import { Separator } from "@/components/ui/separator";
 import {
   SidebarInset,
@@ -29,13 +29,19 @@ import type { AuthUser } from "@/types/auth";
  */
 interface AdminShellProps {
   user: AuthUser;
+  /**
+   * The dealership the panel is scoped to, when the signed-in account has one.
+   * Platform staff do not, and their sidebar simply has no address block: they
+   * operate on every dealership, so "your page" would name a false single one.
+   */
+  dealership?: AdminDealership | null;
   children: ReactNode;
 }
 
-export function AdminShell({ user, children }: AdminShellProps) {
+export function AdminShell({ user, dealership, children }: AdminShellProps) {
   return (
     <SidebarProvider>
-      <AdminSidebar user={user} />
+      <AdminSidebar user={user} dealership={dealership} />
 
       <SidebarInset>
         <header className="bg-background flex h-16 shrink-0 items-center gap-2 border-b px-4">

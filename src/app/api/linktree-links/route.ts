@@ -2,11 +2,28 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  tenantWhere,
+  writeTenantId,
+  TENANT_ANCHOR_REQUIRED_MESSAGE,
+} from "@/lib/tenants/context";
 
 export async function GET() {
   try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    }
+
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
     const links = await prisma.linkTreeLink.findMany({
+      where: tenantWhere(resolved.scope),
       orderBy: [
         { category: "asc" },
         { sortOrder: "asc" },
@@ -71,9 +88,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Transitional single-tenant resolution (T6 replaces it with the session's
-    // tenant).
-    const tenantId = await getActiveTenantId();
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    // A link belongs to one dealership's public page, so it is written into a
+    // dealership: the caller's, or the platform's only one for platform staff.
+    const tenantId = await writeTenantId(resolved.scope);
+
+    if (tenantId === null) {
+      return NextResponse.json(
+        { error: TENANT_ANCHOR_REQUIRED_MESSAGE },
+        { status: 409 },
+      );
+    }
+
     const link = await prisma.linkTreeLink.create({
       data: {
         tenantId,

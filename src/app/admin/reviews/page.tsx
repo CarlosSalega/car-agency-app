@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 
 import { ReviewsTable } from "@/components/reviews";
-import { requireAuthSession } from "@/lib/auth";
+import { requireTenantScope } from "@/lib/auth/tenant-scope";
 import { prisma } from "@/lib/db";
+import { tenantWhere } from "@/lib/tenants/context";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +19,14 @@ export const dynamic = "force-dynamic";
  * and a list that hides the draft makes the second step impossible.
  */
 export default async function AdminReviewsPage() {
-  const session = await requireAuthSession();
+  const { session, scope } = await requireTenantScope();
 
   if (session.user.role !== "ADMIN") {
     redirect("/admin");
   }
 
   const reviews = await prisma.review.findMany({
+    where: tenantWhere(scope),
     orderBy: [{ sortOrder: "asc" }, { reviewedAt: "desc" }],
     select: {
       id: true,

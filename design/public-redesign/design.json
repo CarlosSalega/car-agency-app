@@ -1,0 +1,77 @@
+{
+  "title": "Rediseño del sitio público de la concesionaria",
+  "brief": "El sitio público que ve el comprador de una concesionaria multi-tenant: la home que muestra todo el stock como una hoja de contactos (el volumen es el argumento), el catálogo con filtros que usa la misma gramática de tiras que terminan en el precio, y la ficha de cada auto armada como el objeto impreso que ya existe en ese mundo. Los tokens son los del producto en globals.css y el color de marca es del tenant, así que cada concesionaria se ve como sí misma.",
+  "feature": "odd/tasks/public-redesign.md",
+  "artboards": [
+    {
+      "file": "01-home.html",
+      "title": "Home, la hoja de contactos",
+      "tradeoff": "Todo el stock de una, en orden; menos jerarquía por auto · con la paleta clara la hoja pasa a ser un pliego blanco sobre papel, y el filete capilar de cada foto carga la separación que antes hacía el fondo oscuro",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-catalogo.html",
+      "title": "Catálogo, la misma hoja con filtros",
+      "tradeoff": "La misma gramática con filtros; más utilitario · el catálogo vive sobre papel, con las miniaturas en placas blancas con filete y la fila respondiendo con un tinte cálido en vez de un bloque oscuro",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-ficha.html",
+      "title": "Ficha, la página es el objeto",
+      "tradeoff": "La ficha como objeto; el catálogo queda fuera · la hoja blanca descansa sobre papel y no sobre una mesa oscura, así que la separación la hacen el filete y una sombra teñida de tinta",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-home-split.html",
+      "title": "Home alternativa, foto fija y columna corrida",
+      "tradeoff": "Más premium y tranquilo; menos stock por pantalla · la foto fija queda al ras sobre el papel y la costura con la columna es un filete capilar, no un borde de bloque oscuro",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-poster-pinado.html",
+      "title": "Home, póster pinado",
+      "tradeoff": "El playón pasa de a uno mientras la banda —marca, filtros, contador— se queda arriba; el título abre la primera pantalla en vez de repetirse · seis autos en la vidriera contra los dieciocho de la lista, y el filtro solo alcanza a los que están en pantalla",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "06-poster-pinado-claro.html",
+      "title": "Home, póster pinado sobre papel",
+      "tradeoff": "La misma composición en piedra clara: cambian el papel y la tinta, no la estructura · existe para comparar la paleta en igualdad de todo lo demás, no como dirección nueva",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "07-vidriera-indexada.html",
+      "title": "Home, vidriera con índice",
+      "tradeoff": "La misma corrida pinada más el índice de los seis destacados al costado: el volumen también se lee de un vistazo · el riel solo existe en escritorio; en tablet y teléfono se vuelve una lista más, y el argumento de compra es cómo se puede pagar, no una cuota que no está en los datos",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "08-catalogo-vidriera.html",
+      "title": "Catálogo, la lista con filtros",
+      "tradeoff": "Las dieciocho filas filtrables de verdad, con estado vacío y fallback sin JS · los cuatro ejes de filtro viven en una columna que en el teléfono empuja la primera foto justo abajo del fold",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "09-ficha-vidriera.html",
+      "title": "Ficha, la galería primero",
+      "tradeoff": "La galería lleva la primera pantalla y la tabla de datos se lleva su propio panel · el precio queda a media pantalla y el color del auto se lee como dato del auto, no como epígrafe de la foto",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "10-copia-referencia.html",
+      "title": "La captura, copiada y repintada",
+      "tradeoff": "La anatomía de la referencia tal cual, en nuestra paleta: fila de iconos, nav con filetes, texto sobre la foto, tres tarjetas idénticas y columna de seis · es un experimento de comparación, no un candidato: arrastra a propósito los recursos que la disciplina del proyecto prohíbe, y la cuota del original se reemplaza por el precio y los métodos de pago reales porque no hay campo de cuotas",
+      "width": 1440,
+      "height": 1100
+    }
+  ]
+}

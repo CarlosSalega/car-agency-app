@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSession } from "@/lib/auth";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  writeTenantId,
+  TENANT_ANCHOR_REQUIRED_MESSAGE,
+} from "@/lib/tenants/context";
 import { revalidateCars } from "@/lib/cache";
 import {
   IMPORT_COLUMNS,
@@ -43,8 +47,16 @@ function readMode(value: FormDataEntryValue | null): Mode {
   return value === "confirm" ? "confirm" : "dry-run";
 }
 
-async function buildLookups(): Promise<ImportLookups> {
+/**
+ * The brands and models the file is matched against, inside one dealership.
+ *
+ * The tenant filter is not cosmetic: brand names repeat across dealerships (T1
+ * made them unique *per tenant*), so an unscoped map would match a row against
+ * another dealership's brand and import the car there.
+ */
+async function buildLookups(tenantId: string): Promise<ImportLookups> {
   const brands = await prisma.brand.findMany({
+    where: { tenantId },
     select: {
       id: true,
       name: true,
@@ -206,9 +218,22 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
-  // Transitional single-tenant resolution (T6 replaces it with the session's
-  // tenant).
-  const tenantId = await getActiveTenantId();
+  const resolved = await resolveTenantScope(session.user);
+
+  if (!resolved.ok) {
+    return NextResponse.json({ error: resolved.error }, { status: 403 });
+  }
+
+  // An import lands in one dealership's inventory: the caller's, or — for
+  // platform staff — one the request can be anchored to.
+  const tenantId = await writeTenantId(resolved.scope);
+
+  if (tenantId === null) {
+    return NextResponse.json(
+      { error: TENANT_ANCHOR_REQUIRED_MESSAGE },
+      { status: 409 },
+    );
+  }
 
   let formData: FormData;
   try {
@@ -262,7 +287,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const lookups = await buildLookups();
+  const lookups = await buildLookups(tenantId);
   const preview = validateImportRows(records, lookups);
 
   if (preview.fatal) {

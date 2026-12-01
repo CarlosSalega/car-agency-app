@@ -1,13 +1,14 @@
 import { DashboardStats } from "@/components/dashboard-stats";
 import { LeadsDashboard } from "@/components/leads";
-import { requireAuthSession } from "@/lib/auth";
+import { requireTenantScope } from "@/lib/auth/tenant-scope";
 import { prisma } from "@/lib/db";
 import { getAdminCarStats } from "@/lib/queries/cars";
+import { tenantWhere } from "@/lib/tenants/context";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
-  const session = await requireAuthSession();
+  const { session, scope } = await requireTenantScope();
 
   const isAdmin = session.user.role === "ADMIN";
 
@@ -18,7 +19,7 @@ export default async function AdminPage() {
     reservedCars,
     soldCars,
     totalVisits,
-  } = await getAdminCarStats();
+  } = await getAdminCarStats(scope);
 
   // The dashboard reads every lead and aggregates in memory. At dealership
   // volume (a few thousand rows a year) that is cheaper and simpler than a
@@ -26,8 +27,12 @@ export default async function AdminPage() {
   // Bound to revisit: if a year of data ever makes this page slow, move the
   // aggregation into SQL. Only the fields the metrics use are selected, and
   // nothing at all for a role that cannot see them.
+  // Scoped like every other tenant-owned read. `isAdmin` still decides whether
+  // the section renders; the filter is what keeps a dealership's inquiries out of
+  // another dealership's dashboard.
   const leads = isAdmin
     ? await prisma.lead.findMany({
+        where: tenantWhere(scope),
         select: {
           name: true,
           status: true,

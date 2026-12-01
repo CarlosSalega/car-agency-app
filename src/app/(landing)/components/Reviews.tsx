@@ -19,18 +19,21 @@ import { ReviewsQuote } from "./reviews/reviews-quote";
  *    JSON-LD; turning this badge into markup is exactly what got it removed
  *    before.
  * 3. **The numbers describe something.** They come from
- *    `getPublishedReviewSummary` — the same read the JSON-LD uses — so the badge
- *    and the markup cannot disagree. They used to be literals: the previous
- *    client's real 5.0 from six reviews, which any deployment that published one
- *    testimonial would have claimed as its own.
+ *    `getPublishedReviewSummary` — the same read the JSON-LD uses, for the same
+ *    dealership — so the badge and the markup cannot disagree. They used to be
+ *    literals: the previous client's real 5.0 from six reviews, which any
+ *    deployment that published one testimonial would have claimed as its own.
+ * 4. **One dealership's testimonials.** Both reads take the slug of the site
+ *    being served (S3/T7): a landing that listed every tenant's rows would print
+ *    a neighbour's customers as this dealership's proof.
  *
  * What changed is the shape: one large quote instead of six cards, and the names
  * on the side as a list you can click.
  */
 export default async function Reviews({ site }: { site: SiteDefinition }) {
   const [reviews, summary] = await Promise.all([
-    getPublishedReviews(),
-    getPublishedReviewSummary(),
+    getPublishedReviews(site.id),
+    getPublishedReviewSummary(site.id),
   ]);
 
   if (reviews.length === 0) return null;

@@ -3,8 +3,19 @@ import { type NextRequest, NextResponse } from "next/server";
 import { revalidateBrands, revalidateModels } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  tenantWhere,
+  writeTenantId,
+} from "@/lib/tenants/context";
 
+/**
+ * One model, inside the caller's dealership (T6).
+ *
+ * Both halves of the anchor are scoped: the model itself and the brand it is
+ * being moved to. A brand from another dealership answers 404, exactly like one
+ * that does not exist.
+ */
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -15,6 +26,13 @@ export async function PUT(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const scope = resolved.scope;
     const { id } = await params;
     const data = await request.json();
 
@@ -32,8 +50,20 @@ export async function PUT(
       );
     }
 
-    const brand = await prisma.brand.findUnique({
-      where: { id: data.brandId },
+    const existing = await prisma.model.findFirst({
+      where: { id, ...tenantWhere(scope) },
+      select: { id: true, tenantId: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Modelo no encontrado" },
+        { status: 404 },
+      );
+    }
+
+    const brand = await prisma.brand.findFirst({
+      where: { id: data.brandId, ...tenantWhere(scope) },
     });
 
     if (!brand) {
@@ -43,9 +73,15 @@ export async function PUT(
       );
     }
 
-    // Transitional single-tenant resolution (T6 replaces it with the session's
-    // tenant).
-    const tenantId = await getActiveTenantId();
+    const tenantId = await writeTenantId(scope, existing.tenantId);
+
+    if (tenantId === null) {
+      return NextResponse.json(
+        { error: "Modelo no encontrado" },
+        { status: 404 },
+      );
+    }
+
     const existingModel = await prisma.model.findUnique({
       where: {
         tenantId_name_brandId: {
@@ -105,10 +141,17 @@ export async function DELETE(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const scope = resolved.scope;
     const { id } = await params;
 
-    const model = await prisma.model.findUnique({
-      where: { id },
+    const model = await prisma.model.findFirst({
+      where: { id, ...tenantWhere(scope) },
       include: {
         _count: {
           select: { cars: true },
@@ -132,7 +175,7 @@ export async function DELETE(
       );
     }
 
-    const tenantId = await getActiveTenantId();
+    const tenantId = await writeTenantId(scope, model.tenantId);
 
     await prisma.model.delete({
       where: { id },
@@ -143,7 +186,7 @@ export async function DELETE(
         action: "DELETE",
         entity: "Model",
         entityId: id,
-        tenantId,
+        tenantId: tenantId ?? model.tenantId,
         userId: session.user.id,
       },
     });

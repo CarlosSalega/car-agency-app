@@ -59,11 +59,16 @@
   animation: square-loader-fill 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 
-/* For whoever asks the system for less motion: the square stays half filled. */
+/* For whoever asks the system for less motion: the square stays half filled,
+ * and the looping rings and glows freeze on their resting state. */
 @media (prefers-reduced-motion: reduce) {
   .square-loader__fill {
     animation: none;
     height: 55%;
+  }
+  .animate-pulse-ring,
+  .animate-attention-glow {
+    animation: none;
   }
 }
 
@@ -323,10 +328,15 @@
    */
   html {
     scrollbar-gutter: stable;
+    /* The 404 display head renders at `text-[28vw]`; without this one rule
+     * a single wide glyph could scroll the document sideways. `clip` (not
+     * `hidden`) keeps `position: sticky` working. */
+    overflow-x: clip;
   }
   body {
     @apply bg-background text-foreground;
     letter-spacing: var(--tracking-normal);
+    overflow-x: clip;
   }
 }
 

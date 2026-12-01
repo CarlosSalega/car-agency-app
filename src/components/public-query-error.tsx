@@ -4,35 +4,51 @@ import Link from "next/link";
 
 import Footer from "@/app/(landing)/components/Footer";
 import { SiteHeader } from "@/app/(landing)/components/SiteHeader";
+import { ProductFooter } from "@/components/product/product-footer";
+import { ProductHeader } from "@/components/product/product-header";
 import { Button } from "@/components/ui/button";
-import { activeSite } from "@/site/active";
 import type { SiteDefinition } from "@/site/contract";
 import { siteBasePath } from "@/site/paths";
 
 type PublicQueryErrorProps = {
   reset: () => void;
-  showCatalogLink?: boolean;
   /**
-   * The dealership whose page failed.
+   * The dealership whose page failed, **only when the caller knows it**.
    *
-   * An error boundary receives no route params, so a tenant-scoped error page
-   * cannot compose its site the way a page does; the default is the demo pack
-   * the product ships. That is the honest transitional fallback — it shows the
-   * product's own placeholder identity, never another dealership's — and the
-   * public chrome becomes tenant-aware for error surfaces when the route can
-   * hand its site down.
+   * An error boundary receives `error` and `reset` and no route params, so the
+   * two `[tenant]` boundaries cannot hand a site down; they render the product's
+   * own chrome instead (see below). A caller that is inside a resolved tenant —
+   * or a test — passes the composed site and gets that dealership's header,
+   * footer and a link back into its catalogue.
    */
   site?: SiteDefinition;
 };
 
-export function PublicQueryError({
-  reset,
-  showCatalogLink = false,
-  site = activeSite,
-}: PublicQueryErrorProps) {
+/**
+ * The public surface a failed query leaves behind.
+ *
+ * **No identity by default, and specifically not the demo pack.** This is T7's
+ * recorded finding, closed in T8. An error boundary cannot resolve the tenant row
+ * its failed page was serving, and the previous default was `activeSite` — the
+ * build-time demo client — which put the demo dealership's header, footer, phone
+ * and address on whichever dealership's page happened to fail. That is the
+ * defect the whole white-label seam exists to prevent, arriving through the error
+ * path instead of through a hardcoded literal.
+ *
+ * The honest default is therefore **product-neutral**: the platform's own chrome
+ * (`PRODUCT` and its links, the same surface `/` renders), which names no
+ * dealership at all. The product's assets are deliberately not used for it either
+ * — `productDefaults.assets` are the demo client's logo files, and a logo is
+ * identity.
+ *
+ * With a `site`, the dealership's own header and footer render and the catalogue
+ * link returns to `/{slug}/catalogo`. Without one, that link is not offered: the
+ * catalogue only exists under a slug, so a root `/catalogo` would be a dead end.
+ */
+export function PublicQueryError({ reset, site }: PublicQueryErrorProps) {
   return (
     <div className="bg-background min-h-screen">
-      <SiteHeader site={site} />
+      {site ? <SiteHeader site={site} /> : <ProductHeader />}
 
       <main className="flex min-h-svh items-center justify-center px-4 pt-24 pb-20 md:px-8">
         <section
@@ -59,7 +75,7 @@ export function PublicQueryError({
             <Button type="button" size="lg" onClick={reset}>
               Volver a intentar
             </Button>
-            {showCatalogLink ? (
+            {site ? (
               <Button
                 variant="outline"
                 size="lg"
@@ -74,7 +90,7 @@ export function PublicQueryError({
         </section>
       </main>
 
-      <Footer site={site} />
+      {site ? <Footer site={site} /> : <ProductFooter />}
     </div>
   );
 }

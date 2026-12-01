@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { buildMlExport, type ExportCar } from "@/lib/cars/export-csv";
 import { activeSite } from "@/site/active";
 import { prisma } from "@/lib/db";
+import { resolveTenantScope, tenantWhere } from "@/lib/tenants/context";
 import { resolveImageUrl } from "@/lib/images/resolve-image-url";
 
 /**
@@ -45,14 +46,24 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
+  const resolved = await resolveTenantScope(session.user);
+
+  if (!resolved.ok) {
+    return NextResponse.json({ error: resolved.error }, { status: 403 });
+  }
+
+  // The file is one dealership's inventory: `/{slug}` publishes one, and a
+  // spreadsheet is just as much that dealership's data as the page is.
   const scope =
     request.nextUrl.searchParams.get("scope") === "all" ? "all" : "public";
 
   const cars = await prisma.car.findMany({
-    where:
-      scope === "public"
+    where: {
+      ...tenantWhere(resolved.scope),
+      ...(scope === "public"
         ? { status: { in: ["AVAILABLE", "BY_APPOINTMENT"] }, deletedAt: null }
-        : { deletedAt: null },
+        : { deletedAt: null }),
+    },
     orderBy: { createdAt: "desc" },
     select: {
       title: true,

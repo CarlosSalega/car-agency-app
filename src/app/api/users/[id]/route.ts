@@ -4,7 +4,12 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  tenantWhere,
+  writeTenantId,
+  TENANT_ANCHOR_REQUIRED_MESSAGE,
+} from "@/lib/tenants/context";
 
 export async function GET(
   request: NextRequest,
@@ -16,10 +21,16 @@ export async function GET(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
     const { id } = await params;
 
     const user = await prisma.user.findUnique({
-      where: { id },
+      where: { id, ...tenantWhere(resolved.scope) },
       select: {
         id: true,
         name: true,
@@ -68,6 +79,12 @@ export async function PUT(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
     const { id } = await params;
     const data = await request.json();
 
@@ -90,6 +107,20 @@ export async function PUT(
       return NextResponse.json(
         { error: "El formato del email es inválido" },
         { status: 400 },
+      );
+    }
+
+    // The e-mail is globally unique, so this check stays global; the row being
+    // updated is the scoped one.
+    const target = await prisma.user.findUnique({
+      where: { id, ...tenantWhere(resolved.scope) },
+      select: { id: true, tenantId: true },
+    });
+
+    if (!target) {
+      return NextResponse.json(
+        { error: "Usuario no encontrado" },
+        { status: 404 },
       );
     }
 
@@ -120,6 +151,19 @@ export async function PUT(
       return NextResponse.json(
         { error: "La contraseña debe tener al menos 8 caracteres" },
         { status: 400 },
+      );
+    }
+
+    // The audit entry follows the account, so platform staff editing a
+    // dealership's user files the change under that dealership. Resolved
+    // *before* the write: refusing after committing would leave an unaudited
+    // change behind.
+    const logTenantId = await writeTenantId(resolved.scope, target.tenantId);
+
+    if (logTenantId === null) {
+      return NextResponse.json(
+        { error: TENANT_ANCHOR_REQUIRED_MESSAGE },
+        { status: 409 },
       );
     }
 
@@ -185,7 +229,7 @@ export async function PUT(
         action: "UPDATE",
         entity: "User",
         entityId: user.id,
-        tenantId: await getActiveTenantId(),
+        tenantId: logTenantId,
         userId: session.user.id,
       },
     });
@@ -232,10 +276,16 @@ export async function DELETE(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
     const { id } = await params;
 
     const userToDelete = await prisma.user.findUnique({
-      where: { id },
+      where: { id, ...tenantWhere(resolved.scope) },
     });
 
     if (!userToDelete) {
@@ -259,6 +309,20 @@ export async function DELETE(
       });
     }
 
+    // Resolved before the deactivation: the audit row is the record that the
+    // account was turned off, so it cannot be the thing that fails afterwards.
+    const logTenantId = await writeTenantId(
+      resolved.scope,
+      userToDelete.tenantId,
+    );
+
+    if (logTenantId === null) {
+      return NextResponse.json(
+        { error: TENANT_ANCHOR_REQUIRED_MESSAGE },
+        { status: 409 },
+      );
+    }
+
     await prisma.user.update({
       where: { id },
       data: { isActive: false },
@@ -269,7 +333,7 @@ export async function DELETE(
         action: "DELETE",
         entity: "User",
         entityId: id,
-        tenantId: await getActiveTenantId(),
+        tenantId: logTenantId,
         userId: session.user.id,
       },
     });

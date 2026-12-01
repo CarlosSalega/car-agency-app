@@ -50,68 +50,84 @@ const PUBLIC_REVIEW_FIELDS = {
 } as const;
 
 /**
- * Published testimonials, in display order.
+ * Published testimonials of one dealership, in display order.
+ *
+ * `tenantSlug` is the first path segment of the site being served (S3/S7): a
+ * testimonial belongs to the dealership that collected it, and a landing that
+ * read them all would print the neighbour's customers on this dealership's page
+ * — the one thing the white-label seam existed to prevent.
  *
  * Cached and tagged `reviews`: the landing is rendered per request and this read
  * would otherwise hit the database on every visit. Every admin write calls
  * `revalidateReviews()`.
  */
-export const getPublishedReviews = unstable_cache(
-  async (): Promise<PublicReview[]> => {
-    const rows = await prismaSafe(() =>
-      prisma.review.findMany({
-        where: { isPublished: true },
-        orderBy: [{ sortOrder: "asc" }, { reviewedAt: "desc" }],
-        select: PUBLIC_REVIEW_FIELDS,
-      }),
-    );
+export async function getPublishedReviews(
+  tenantSlug: string,
+): Promise<PublicReview[]> {
+  return unstable_cache(
+    async (tenant: string): Promise<PublicReview[]> => {
+      const rows = await prismaSafe(() =>
+        prisma.review.findMany({
+          where: { isPublished: true, tenant: { slug: tenant } },
+          orderBy: [{ sortOrder: "asc" }, { reviewedAt: "desc" }],
+          select: PUBLIC_REVIEW_FIELDS,
+        }),
+      );
 
-    // Serialized here, on purpose: whatever crosses the cache is plain JSON.
-    return rows.map((row) => ({
-      ...row,
-      reviewedAt: row.reviewedAt.toISOString(),
-    }));
-  },
-  [CACHE_TAGS.REVIEWS, "published-reviews"],
-  {
-    tags: [CACHE_TAGS.REVIEWS],
-    revalidate: CACHE_REVALIDATE.DYNAMIC_DATA,
-  },
-);
+      // Serialized here, on purpose: whatever crosses the cache is plain JSON.
+      return rows.map((row) => ({
+        ...row,
+        reviewedAt: row.reviewedAt.toISOString(),
+      }));
+    },
+    // The tenant belongs in the key: without it the second dealership reads the
+    // first one's cached testimonials.
+    [CACHE_TAGS.REVIEWS, "published-reviews", tenantSlug],
+    {
+      tags: [CACHE_TAGS.REVIEWS],
+      revalidate: CACHE_REVALIDATE.DYNAMIC_DATA,
+    },
+  )(tenantSlug);
+}
 
 /**
  * The aggregate the JSON-LD publishes, derived from what the page actually
- * shows.
+ * shows — for this dealership only.
  *
  * `null` when nothing is published, and the caller must then emit no
  * `aggregateRating` at all. Emitting zero reviews, or the hand-typed 4.9/249 that
  * used to live in the page, is exactly what Google's structured data policy
- * calls a self-serving rating.
+ * calls a self-serving rating. An average that mixed two dealerships' rows would
+ * be the same lie with a different shape.
  *
  * Only `rating` is selected: the summary has no business reading the text of a
  * customer's review to compute a mean.
  */
-export const getPublishedReviewSummary = unstable_cache(
-  async (): Promise<PublishedReviewSummary | null> => {
-    const rows = await prismaSafe(() =>
-      prisma.review.findMany({
-        where: { isPublished: true },
-        select: { rating: true },
-      }),
-    );
+export async function getPublishedReviewSummary(
+  tenantSlug: string,
+): Promise<PublishedReviewSummary | null> {
+  return unstable_cache(
+    async (tenant: string): Promise<PublishedReviewSummary | null> => {
+      const rows = await prismaSafe(() =>
+        prisma.review.findMany({
+          where: { isPublished: true, tenant: { slug: tenant } },
+          select: { rating: true },
+        }),
+      );
 
-    if (rows.length === 0) return null;
+      if (rows.length === 0) return null;
 
-    const total = rows.reduce((sum, row) => sum + row.rating, 0);
+      const total = rows.reduce((sum, row) => sum + row.rating, 0);
 
-    return {
-      count: rows.length,
-      average: Math.round((total / rows.length) * 10) / 10,
-    };
-  },
-  [CACHE_TAGS.REVIEWS, "published-review-summary"],
-  {
-    tags: [CACHE_TAGS.REVIEWS],
-    revalidate: CACHE_REVALIDATE.DYNAMIC_DATA,
-  },
-);
+      return {
+        count: rows.length,
+        average: Math.round((total / rows.length) * 10) / 10,
+      };
+    },
+    [CACHE_TAGS.REVIEWS, "published-review-summary", tenantSlug],
+    {
+      tags: [CACHE_TAGS.REVIEWS],
+      revalidate: CACHE_REVALIDATE.DYNAMIC_DATA,
+    },
+  )(tenantSlug);
+}
