@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Autos Demo: los dieciocho autos usados y 0 km de la concesionaria, en una sola hoja de contactos, con precio y kilometraje de cada uno."
+    />
+    <title>Autos Demo, todo el stock a la vista</title>
+    <style>
+      /* Hallmark · build · contacto: hoja de contactos de la concesionaria
+       * direccion: contact-sheet (draw.mjs, seed 39458063) · tipo: Switzer aproximado por el stack del sistema, porque el contrato de artboards no carga fuentes externas · paleta: la decidida en L5, papel calido #faf9f7, tinta #182234, campos #ffffff y --brand #1d4ed8 del tenant como unico acento · surface: absolute
+       * nav: nombre a la izquierda, dos enlaces de texto y una sola accion de marca a la derecha, sin barra ni borde
+       * footer: el nombre vuelve a tamano de declaracion sobre el telefono y la direccion
+       * pre-emit critique: P5 H4 E5 S4 R4 V4 · weakest: R, habia dos botones de marca (header y encuadre grande) y se corto el del header
+       * L5: la hoja deja de ser una banda oscura y pasa a ser un pliego blanco sobre papel; cada foto lleva filete capilar, los marcos sin foto son montas de papel y el resumen flotante es un panel blanco con borde y sombra de tinta
+       */
+      /* Hallmark · waive 7b · surface: absolute declarada, 40 y 41 pasan y el campo blanco mide 15.94:1 contra la tinta · el campo #ffffff sobre papel #faf9f7 es la paleta decidida en L5 y no una base sin tinte */
+      /* Hallmark · dismissed F3 · los titulares se componen a una linea y con sangria izquierda, y balance en el titular es el reflejo que el sistema evita */
+      :root {
+        color-scheme: light;
+
+        /* src/app/globals.css — la paleta decidida en L5; el sistema la recibe en T3 */
+        --background: #faf9f7;
+        --ground: #faf9f7;
+        --card: #ffffff;
+        --popover: #ffffff;
+        --accent: #f2f0ec;
+        --foreground: #182234;
+        --subtle-foreground: #3f4a5a;
+        --muted-foreground: #5a6472;
+        --primary: #182234;
+        --primary-foreground: #ffffff;
+        --destructive: #d92d20;
+        --destructive-foreground: #ffffff;
+        --border: #e3e1dc;
+        --line-strong: #c9c5bd;
+        --ring: #1d4ed8;
+
+        /* src/site/demo/theme.css — valor nuevo de L5 */
+        --brand: #1d4ed8;
+        --brand-foreground: #ffffff;
+        /* La mezcla va hacia la tinta y no hacia el ground: sobre papel, mezclar
+         * hacia el fondo lava el azul y deja el blanco del boton en 3.6:1. */
+        --brand-hover: color-mix(in oklab, var(--brand) 86%, var(--foreground));
+        --brand-active: color-mix(in oklab, var(--brand) 72%, var(--foreground));
+
+        --font-sans: -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+        --step-small: clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem);
+        --step-body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+        --step-lead: clamp(1.25rem, 1.1rem + 0.7vw, 1.625rem);
+        --step-head: clamp(2rem, 1.3rem + 3.2vw, 4rem);
+        --step-display: clamp(2.75rem, 7.8vw, 7rem);
+
+        --gut: 24px;
+        --page-max: 1520px;
+        --frame-h: 132px;
+        --feature-h: 528px;
+        --label-col: 104px;
+        --r: 0px;
+        /* src/app/globals.css:235 (`--shadow-lg`), devuelta a la luz: la sombra
+         * se tine de tinta en vez de negro puro, para que el panel flote sobre papel */
+        --shadow-lg:
+          0 1px 2px 0 rgb(24 34 52 / 0.06), 0 14px 30px -14px rgb(24 34 52 / 0.22);
+        --dim: 0.35;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        overflow-x: clip;
+      }
+
+      body {
+        margin: 0 auto;
+        max-width: var(--page-max);
+        overflow-x: clip;
+        background: var(--background);
+        color: var(--foreground);
+        font-family: var(--font-sans);
+        font-size: var(--step-small);
+        line-height: 1.5;
+        letter-spacing: -0.005em;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      ::selection {
+        background: var(--brand);
+        color: var(--brand-foreground);
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+      }
+
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      figure {
+        margin: 0;
+        padding: 0;
+      }
+
+      ul {
+        list-style: none;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      img {
+        display: block;
+      }
+
+      .skip {
+        position: fixed;
+        top: 12px;
+        left: var(--gut);
+        z-index: 20;
+        transform: translateY(-240%);
+        background: var(--foreground);
+        color: var(--primary-foreground);
+        padding: 8px 12px;
+        font-weight: 600;
+      }
+
+      .skip:focus-visible {
+        transform: none;
+      }
+
+      /* ---------- el encabezado ---------- */
+
+      .top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 24px;
+        padding: 20px var(--gut) 0;
+      }
+
+      .mark {
+        font-size: var(--step-small);
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      .top nav {
+        display: flex;
+        align-items: baseline;
+        gap: 24px;
+      }
+
+      .top nav a {
+        color: var(--subtle-foreground);
+      }
+
+      .top nav a:hover,
+      .top nav a:active {
+        color: var(--foreground);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 44px;
+        padding: 0 20px;
+        border: 0;
+        border-radius: var(--r);
+        background: var(--brand);
+        color: var(--brand-foreground);
+        font: inherit;
+        font-size: var(--step-small);
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background-color 160ms ease-out;
+      }
+
+      .top nav a.btn,
+      .top nav a.btn:hover {
+        color: var(--brand-foreground);
+      }
+
+      .btn:hover {
+        background: var(--brand-hover);
+      }
+
+      .btn:active {
+        background: var(--brand-active);
+      }
+
+      /* ---------- la declaracion ---------- */
+
+      .head {
+        padding: 36px var(--gut) 0;
+      }
+
+      h1 {
+        font-size: var(--step-display);
+        font-weight: 600;
+        letter-spacing: -0.04em;
+        line-height: 0.95;
+        overflow-wrap: break-word;
+        min-width: 0;
+      }
+
+      .lede {
+        max-width: 46ch;
+        padding-top: 20px;
+        font-size: var(--step-body);
+      }
+
+      .blocks {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 12px 24px;
+        padding-top: 28px;
+        color: var(--muted-foreground);
+      }
+
+      .blocks p {
+        grid-column: span 3;
+        max-width: 30ch;
+      }
+
+      .blocks strong {
+        display: block;
+        font-weight: 600;
+        color: var(--foreground);
+      }
+
+      .blocks a {
+        color: var(--foreground);
+      }
+
+      .blocks a:hover,
+      .blocks a:active {
+        color: var(--brand);
+      }
+
+      /* ---------- la hoja ---------- */
+
+      .sheet {
+        margin-top: 28px;
+        padding: 8px var(--gut) 24px;
+        background: var(--card);
+        border-block: 1px solid var(--border);
+      }
+
+      .run {
+        display: grid;
+        grid-template-columns: var(--label-col) minmax(0, 1fr);
+        align-items: start;
+        column-gap: 16px;
+        padding: 8px 0 4px;
+      }
+
+      .run-title {
+        padding-top: 2px;
+        font-size: var(--step-small);
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        color: var(--foreground);
+      }
+
+      .frames {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 8px;
+      }
+
+      .fr {
+        display: block;
+        opacity: 1;
+        transition: opacity 200ms ease-out;
+      }
+
+      .fr img {
+        height: var(--frame-h);
+        width: auto;
+        background: var(--card);
+        border: 1px solid var(--line-strong);
+      }
+
+      .fr.sin img {
+        display: none;
+      }
+
+      .fr.sin {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        width: 152px;
+        height: var(--frame-h);
+        padding: 8px 12px;
+        background: var(--background);
+        border: 1px solid var(--line-strong);
+        color: var(--muted-foreground);
+      }
+
+      .fr.sin .sin-name {
+        color: var(--foreground);
+      }
+
+      .sheet:has(.fr:hover) .fr:not(:hover),
+      .sheet:has(.fr:focus-visible) .fr:not(:focus-visible) {
+        opacity: var(--dim);
+      }
+
+      .one {
+        position: fixed;
+        right: var(--gut);
+        bottom: 16px;
+        left: var(--gut);
+        display: none;
+        grid-template-columns: minmax(0, 1fr) auto auto auto;
+        align-items: center;
+        gap: 24px;
+        padding: 12px 16px;
+        background: var(--popover);
+        border: 1px solid var(--line-strong);
+        box-shadow: var(--shadow-lg);
+        color: var(--foreground);
+      }
+
+      .fr:hover .one,
+      .fr:focus-visible .one {
+        display: grid;
+      }
+
+      .one-name {
+        font-size: var(--step-small);
+        font-weight: 600;
+      }
+
+      .one-meta {
+        font-size: var(--step-small);
+        color: var(--subtle-foreground);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .one-price {
+        font-size: var(--step-body);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .one-go {
+        font-size: var(--step-small);
+        color: var(--muted-foreground);
+        text-decoration: underline;
+        text-underline-offset: 0.25em;
+      }
+
+      /* ---------- el encuadre grande ---------- */
+
+      .feature {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: start;
+        gap: 32px;
+        margin-left: calc(var(--label-col) + 16px);
+        padding: 16px 0 12px;
+      }
+
+      .feature-foto img {
+        height: var(--feature-h);
+        width: auto;
+        border: 1px solid var(--line-strong);
+      }
+
+      .feature-body {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        height: var(--feature-h);
+      }
+
+      .feature-foot {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 32px;
+      }
+
+      .feature h2 {
+        font-size: var(--step-lead);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+      }
+
+      .feature-meta {
+        padding-top: 8px;
+        color: var(--muted-foreground);
+        max-width: 34ch;
+      }
+
+      .feature-price {
+        font-size: var(--step-head);
+        font-weight: 600;
+        letter-spacing: -0.04em;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .feature-link {
+        color: var(--subtle-foreground);
+        text-decoration: underline;
+        text-underline-offset: 0.25em;
+      }
+
+      .feature-link:hover,
+      .feature-link:active {
+        color: var(--foreground);
+      }
+
+      /* ---------- el playon ---------- */
+
+      .playon {
+        margin-top: 24px;
+        padding: 20px 0 32px;
+        background: var(--ground);
+      }
+
+      .playon-head {
+        padding: 0 var(--gut) 12px;
+      }
+
+      .playon h2 {
+        font-size: var(--step-lead);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+      }
+
+      .playon-head p {
+        padding-top: 4px;
+        color: var(--muted-foreground);
+      }
+
+      .strip {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x proximity;
+        scroll-padding-left: var(--gut);
+        padding: 0 var(--gut) 12px;
+        cursor: grab;
+        scrollbar-color: var(--line-strong) var(--ground);
+      }
+
+      .strip.is-dragging {
+        cursor: grabbing;
+        scroll-snap-type: none;
+      }
+
+      .strip a {
+        flex: none;
+        scroll-snap-align: start;
+      }
+
+      .strip img {
+        height: 300px;
+        width: auto;
+        background: var(--card);
+        border: 1px solid var(--line-strong);
+      }
+
+      /* ---------- el cierre ---------- */
+
+      .close {
+        padding: 48px var(--gut) 40px;
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 12px 24px;
+        align-items: end;
+      }
+
+      .close .mark-big {
+        grid-column: span 6;
+        font-size: var(--step-head);
+        font-weight: 600;
+        letter-spacing: -0.04em;
+        line-height: 0.95;
+      }
+
+      .close address {
+        grid-column: span 3;
+        font-style: normal;
+        color: var(--subtle-foreground);
+      }
+
+      .close .when {
+        grid-column: span 3;
+        color: var(--muted-foreground);
+      }
+
+      .close a {
+        color: var(--foreground);
+        text-decoration: underline;
+        text-underline-offset: 0.25em;
+      }
+
+      .close a:hover,
+      .close a:active {
+        color: var(--brand);
+      }
+
+      @media (max-width: 900px) {
+        .blocks p {
+          grid-column: span 6;
+        }
+
+        .run {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .feature {
+          margin-left: 0;
+        }
+
+        .feature {
+          grid-template-columns: minmax(0, 1fr);
+          align-items: start;
+        }
+
+        .feature-foto img {
+          height: 240px;
+          width: 100%;
+          object-fit: cover;
+        }
+
+        .feature-body {
+          height: auto;
+          gap: 24px;
+        }
+
+        .close .mark-big,
+        .close address,
+        .close .when {
+          grid-column: span 12;
+        }
+
+        .strip img {
+          height: 200px;
+        }
+      }
+
+      @media (max-width: 700px) {
+        .top {
+          flex-wrap: wrap;
+          row-gap: 12px;
+        }
+
+        .top nav {
+          flex-wrap: wrap;
+          row-gap: 12px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .fr,
+        .btn {
+          transition: none;
+        }
+
+        .strip {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#stock">Saltar al stock</a>
+
+    <header class="top">
+      <p class="mark">Autos Demo</p>
+      <nav aria-label="Principal">
+        <a href="02-catalogo.html">Catálogo</a>
+        <a href="#contacto">Contacto</a>
+        <a
+          class="btn"
+          href="https://wa.me/5490000000000?text=Hola%2C%20quiero%20consultar%20por%20un%20auto%20del%20cat%C3%A1logo."
+          >Consultar por WhatsApp</a
+        >
+      </nav>
+    </header>
+
+    <main>
+      <section class="head" aria-labelledby="declaracion">
+        <h1 id="declaracion">Todo el stock, a la vista.</h1>
+        <p class="lede">Dieciocho autos usados y 0 km, con precio y kilometraje.</p>
+        <div class="blocks">
+          <p><strong>Marcas</strong>Ocho marcas. Nafta, diésel e híbrido.</p>
+          <p><strong>Horarios</strong>Lun a Vie 9 a 18 hs. Sáb 9 a 13 hs.</p>
+          <p><strong>Dónde</strong>Calle de Ejemplo 123, Ciudad de Ejemplo.</p>
+          <p>
+            <strong>Consultas</strong
+            ><a href="https://wa.me/5490000000000">WhatsApp +54 9 000 000 0000</a>
+          </p>
+        </div>
+      </section>
+
+      <section
+        id="stock"
+        class="sheet"
+        aria-label="Los dieciocho autos en stock, agrupados por tipo"
+      >
+        <section class="run" aria-labelledby="run-suv">
+          <h2 id="run-suv" class="run-title">SUV</h2>
+          <div class="frames">
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Chevrolet Tracker 2025, 0 km, 39.900.000 pesos"><img src="assets/chevrolet_tracker_2025_1.webp" alt="" width="1200" height="900" /><span class="one" aria-hidden="true"><span class="one-name">Chevrolet Tracker 2025</span><span class="one-meta">LTZ 1.2 Turbo. Gris plata, 0 km.</span><span class="one-price">$39.900.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Chevrolet Tracker 2025, 0 km, 39.900.000 pesos"><img src="assets/chevrolet_tracker_2025_3.webp" alt="" width="1200" height="900" /><span class="one" aria-hidden="true"><span class="one-name">Chevrolet Tracker 2025</span><span class="one-meta">LTZ 1.2 Turbo. Gris plata, 0 km.</span><span class="one-price">$39.900.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Chevrolet Tracker 2025, 0 km, 39.900.000 pesos"><img src="assets/chevrolet_tracker_2025_5.webp" alt="" width="1200" height="900" /><span class="one" aria-hidden="true"><span class="one-name">Chevrolet Tracker 2025, por dentro</span><span class="one-meta">LTZ 1.2 Turbo. Gris plata, 0 km.</span><span class="one-price">$39.900.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Toyota Corolla Cross 2023, 24.000 km, 36.500.000 pesos"><img src="assets/toyota_corollacross_1.webp" alt="" width="1200" height="1164" /><span class="one" aria-hidden="true"><span class="one-name">Toyota Corolla Cross 2023</span><span class="one-meta">SHEV 1.8 Hybrid. Negro, 24.000 km.</span><span class="one-price">$36.500.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Volkswagen Taos 2025, 0 km, 39.500.000 pesos"><img src="assets/volkswagen_taos_2025_1.webp" alt="" width="1200" height="1033" /><span class="one" aria-hidden="true"><span class="one-name">Volkswagen Taos 2025</span><span class="one-meta">Highline 1.4 TSI. Blanco, 0 km.</span><span class="one-price">$39.500.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Volkswagen Taos 2025, 0 km, 39.500.000 pesos"><img src="assets/volkswagen_taos_2025_3.webp" alt="" width="1200" height="681" /><span class="one" aria-hidden="true"><span class="one-name">Volkswagen Taos 2025</span><span class="one-meta">Highline 1.4 TSI. Blanco, 0 km.</span><span class="one-price">$39.500.000</span><span class="one-go">Ver la ficha</span></span></a>
+          </div>
+        </section>
+
+        <aside class="feature" aria-labelledby="feature-h">
+          <a class="feature-foto" href="03-ficha.html" aria-label="Ver la ficha del Volkswagen Taos 2025"><img src="assets/volkswagen_taos_2025_1.webp" alt="Volkswagen Taos 2025 gris plata, de frente y de costado, en el playón" width="1200" height="1033" /></a>
+          <div class="feature-body">
+            <div>
+              <h2 id="feature-h">Volkswagen Taos 2025</h2>
+              <p class="feature-meta">
+                Highline 1.4 TSI, automática, 0 km. El único cero kilómetro del stock que no es
+                pickup.
+              </p>
+            </div>
+            <div class="feature-foot">
+              <p class="feature-price">$39.500.000</p>
+              <a
+                class="feature-link"
+                href="https://wa.me/5490000000000?text=Hola%2C%20quiero%20consultar%20por%20el%20Volkswagen%20Taos%202025."
+                >Consultar por este Taos</a
+              >
+            </div>
+          </div>
+        </aside>
+
+        <section class="run" aria-labelledby="run-pickup">
+          <h2 id="run-pickup" class="run-title">Pickup</h2>
+          <div class="frames">
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Ford Ranger 2021, 89.000 km, 42.000.000 pesos"><img src="assets/ford_ranger_1.webp" alt="" width="1200" height="675" /><span class="one" aria-hidden="true"><span class="one-name">Ford Ranger 2021</span><span class="one-meta">XLT 3.2 TDCi 4x4. Gris, 89.000 km.</span><span class="one-price">$42.000.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Ford Ranger 2021, 89.000 km, 42.000.000 pesos"><img src="assets/ford_ranger_2.webp" alt="" width="1200" height="675" /><span class="one" aria-hidden="true"><span class="one-name">Ford Ranger 2021</span><span class="one-meta">XLT 3.2 TDCi 4x4. Gris, 89.000 km.</span><span class="one-price">$42.000.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Toyota Hilux 2022, 58.000 km, 52.000.000 pesos"><img src="assets/toyota_hilux_2.webp" alt="" width="1200" height="900" /><span class="one" aria-hidden="true"><span class="one-name">Toyota Hilux 2022</span><span class="one-meta">SRX 2.8 TDI 4x4. Gris oscuro, 58.000 km.</span><span class="one-price">$52.000.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Volkswagen Amarok 2025, 0 km, 62.000.000 pesos"><img src="assets/volkswagen_amarok_2025_1.webp" alt="" width="1200" height="900" /><span class="one" aria-hidden="true"><span class="one-name">Volkswagen Amarok 2025</span><span class="one-meta">V6 Highline 3.0 TDI 4x4. Azul, 0 km.</span><span class="one-price">$62.000.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Nissan Frontier 2020, 105.000 km, 38.500.000 pesos"><img src="assets/nissan_frontier_1.webp" alt="" width="1200" height="897" /><span class="one" aria-hidden="true"><span class="one-name">Nissan Frontier 2020</span><span class="one-meta">LE 2.5 4x4. Blanco, 105.000 km.</span><span class="one-price">$38.500.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Nissan Frontier 2020, 105.000 km, 38.500.000 pesos"><img src="assets/nissan_frontier_2.webp" alt="" width="1200" height="897" /><span class="one" aria-hidden="true"><span class="one-name">Nissan Frontier 2020</span><span class="one-meta">LE 2.5 4x4. Blanco, 105.000 km.</span><span class="one-price">$38.500.000</span><span class="one-go">Ver la ficha</span></span></a>
+          </div>
+        </section>
+
+        <section class="run" aria-labelledby="run-sedan">
+          <h2 id="run-sedan" class="run-title">Sedán</h2>
+          <div class="frames">
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Toyota Corolla 2014, 127.000 km, 19.000.000 pesos"><img src="assets/toyota_corolla_1.webp" alt="" width="666" height="666" /><span class="one" aria-hidden="true"><span class="one-name">Toyota Corolla 2014</span><span class="one-meta">XEI 1.8. Gris oscuro, 127.000 km.</span><span class="one-price">$19.000.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Toyota Corolla 2014, 127.000 km, 19.000.000 pesos"><img src="assets/toyota_corolla_3.webp" alt="" width="900" height="1200" /><span class="one" aria-hidden="true"><span class="one-name">Toyota Corolla 2014</span><span class="one-meta">XEI 1.8. Gris oscuro, 127.000 km.</span><span class="one-price">$19.000.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Chevrolet Cruze 2019, 62.000 km, 24.500.000 pesos"><img src="assets/chevrolet_cruze_1.webp" alt="" width="1200" height="1040" /><span class="one" aria-hidden="true"><span class="one-name">Chevrolet Cruze 2019</span><span class="one-meta">LTZ 1.4 Turbo. Blanco, 62.000 km.</span><span class="one-price">$24.500.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Chevrolet Cruze 2019, 62.000 km, 24.500.000 pesos"><img src="assets/chevrolet_cruze_2.webp" alt="" width="1200" height="900" /><span class="one" aria-hidden="true"><span class="one-name">Chevrolet Cruze 2019</span><span class="one-meta">LTZ 1.4 Turbo. Blanco, 62.000 km.</span><span class="one-price">$24.500.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Fiat Cronos 2022, 38.000 km, 21.500.000 pesos"><img src="assets/fiat_cronos_2.webp" alt="" width="1200" height="689" /><span class="one" aria-hidden="true"><span class="one-name">Fiat Cronos 2022</span><span class="one-meta">Precision 1.3 GSE. Rojo, 38.000 km.</span><span class="one-price">$21.500.000</span><span class="one-go">Ver la ficha</span></span></a>
+          </div>
+        </section>
+
+        <section class="run" aria-labelledby="run-hatch">
+          <h2 id="run-hatch" class="run-title">Hatchback</h2>
+          <div class="frames">
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Peugeot 208 2021, 91.000 km, 22.000.000 pesos"><img src="assets/peugeot_208_1.webp" alt="" width="1200" height="900" /><span class="one" aria-hidden="true"><span class="one-name">Peugeot 208 2021</span><span class="one-meta">Active Triptronic. Gris, 91.000 km.</span><span class="one-price">$22.000.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Peugeot 208 2021, 91.000 km, 22.000.000 pesos"><img src="assets/peugeot_208_2.webp" alt="" width="1200" height="900" /><span class="one" aria-hidden="true"><span class="one-name">Peugeot 208 2021</span><span class="one-meta">Active Triptronic. Gris, 91.000 km.</span><span class="one-price">$22.000.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Toyota Yaris 2021, 45.000 km, 20.500.000 pesos"><img src="assets/toyota_yaris_1.webp" alt="" width="1200" height="896" /><span class="one" aria-hidden="true"><span class="one-name">Toyota Yaris 2021</span><span class="one-meta">S 1.5 CVT. Rojo, 45.000 km.</span><span class="one-price">$20.500.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Renault Sandero 2020, 72.000 km, 16.500.000 pesos"><img src="assets/renault_sandero_1.webp" alt="" width="1200" height="900" /><span class="one" aria-hidden="true"><span class="one-name">Renault Sandero 2020</span><span class="one-meta">Stepway Intens 1.6. Gris, 72.000 km.</span><span class="one-price">$16.500.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Renault Sandero 2020, 72.000 km, 16.500.000 pesos"><img src="assets/renault_sandero_2.webp" alt="" width="1200" height="900" /><span class="one" aria-hidden="true"><span class="one-name">Renault Sandero 2020</span><span class="one-meta">Stepway Intens 1.6. Gris, 72.000 km.</span><span class="one-price">$16.500.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr sin" href="03-ficha.html" aria-label="Ver la ficha del Peugeot 207 2013, 175.000 km, 15.000.000 pesos"><span class="sin-name">Peugeot 207 2013</span><span>Sin fotos todavía</span><span class="one" aria-hidden="true"><span class="one-name">Peugeot 207 2013</span><span class="one-meta">Compact Allure 1.4. Negro, 175.000 km.</span><span class="one-price">$15.000.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr sin" href="03-ficha.html" aria-label="Ver la ficha del Renault Clio 2013, 186.000 km, 15.000.000 pesos"><span class="sin-name">Renault Clio 2013</span><span>Sin fotos todavía</span><span class="one" aria-hidden="true"><span class="one-name">Renault Clio 2013</span><span class="one-meta">Mio Authentiq Pack II. Gris, 186.000 km.</span><span class="one-price">$15.000.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr sin" href="03-ficha.html" aria-label="Ver la ficha del Fiat Palio 2011, 127.000 km, 10.000.000 pesos"><span class="sin-name">Fiat Palio 2011</span><span>Sin fotos todavía</span><span class="one" aria-hidden="true"><span class="one-name">Fiat Palio 2011</span><span class="one-meta">Compact Allure 1.4. Blanco, 127.000 km.</span><span class="one-price">$10.000.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr sin" href="03-ficha.html" aria-label="Ver la ficha del Ford Focus 2018, 110.000 km, 18.500.000 pesos"><span class="sin-name">Ford Focus 2018</span><span>Sin fotos todavía</span><span class="one" aria-hidden="true"><span class="one-name">Ford Focus 2018</span><span class="one-meta">SE Plus Powershift 2.0. Gris oscuro, 110.000 km.</span><span class="one-price">$18.500.000</span><span class="one-go">Ver la ficha</span></span></a>
+          </div>
+        </section>
+
+        <section class="run" aria-labelledby="run-furgon">
+          <h2 id="run-furgon" class="run-title">Furgón</h2>
+          <div class="frames">
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Renault Kangoo 2019, 98.000 km, 14.500.000 pesos"><img src="assets/renault_kangoo_1.webp" alt="" width="1200" height="900" /><span class="one" aria-hidden="true"><span class="one-name">Renault Kangoo 2019</span><span class="one-meta">Express 1.6 SCe. Blanco, 98.000 km.</span><span class="one-price">$14.500.000</span><span class="one-go">Ver la ficha</span></span></a>
+            <a class="fr" href="03-ficha.html" aria-label="Ver la ficha del Renault Kangoo 2019, 98.000 km, 14.500.000 pesos"><img src="assets/renault_kangoo_2.webp" alt="" width="1200" height="900" /><span class="one" aria-hidden="true"><span class="one-name">Renault Kangoo 2019</span><span class="one-meta">Express 1.6 SCe. Blanco, 98.000 km.</span><span class="one-price">$14.500.000</span><span class="one-go">Ver la ficha</span></span></a>
+          </div>
+        </section>
+      </section>
+
+      <section class="playon" aria-labelledby="playon-h">
+        <div class="playon-head">
+          <h2 id="playon-h">El playón</h2>
+          <p>Los catorce que tienen fotos, a un tamaño en el que se ven. Arrastrá la tira.</p>
+        </div>
+        <div
+          class="strip"
+          data-drag
+          tabindex="0"
+          role="group"
+          aria-label="Tira del playón, catorce autos; se recorre con las flechas o arrastrando"
+        >
+          <a href="03-ficha.html" aria-label="Ver la ficha del Volkswagen Taos 2025"><img src="assets/volkswagen_taos_2025_1.webp" alt="" width="1200" height="1033" /></a>
+          <a href="03-ficha.html" aria-label="Ver la ficha del Volkswagen Amarok 2025"><img src="assets/volkswagen_amarok_2025_1.webp" alt="" width="1200" height="900" /></a>
+          <a href="03-ficha.html" aria-label="Ver la ficha del Toyota Hilux 2022"><img src="assets/toyota_hilux_2.webp" alt="" width="1200" height="900" /></a>
+          <a href="03-ficha.html" aria-label="Ver la ficha del Ford Ranger 2021"><img src="assets/ford_ranger_1.webp" alt="" width="1200" height="675" /></a>
+          <a href="03-ficha.html" aria-label="Ver la ficha del Nissan Frontier 2020"><img src="assets/nissan_frontier_2.webp" alt="" width="1200" height="897" /></a>
+          <a href="03-ficha.html" aria-label="Ver la ficha del Chevrolet Tracker 2025"><img src="assets/chevrolet_tracker_2025_1.webp" alt="" width="1200" height="900" /></a>
+          <a href="03-ficha.html" aria-label="Ver la ficha del Toyota Corolla Cross 2023"><img src="assets/toyota_corollacross_1.webp" alt="" width="1200" height="1164" /></a>
+          <a href="03-ficha.html" aria-label="Ver la ficha del Chevrolet Cruze 2019"><img src="assets/chevrolet_cruze_2.webp" alt="" width="1200" height="900" /></a>
+          <a href="03-ficha.html" aria-label="Ver la ficha del Fiat Cronos 2022"><img src="assets/fiat_cronos_2.webp" alt="" width="1200" height="689" /></a>
+          <a href="03-ficha.html" aria-label="Ver la ficha del Peugeot 208 2021"><img src="assets/peugeot_208_1.webp" alt="" width="1200" height="900" /></a>
+          <a href="03-ficha.html" aria-label="Ver la ficha del Toyota Yaris 2021"><img src="assets/toyota_yaris_1.webp" alt="" width="1200" height="896" /></a>
+          <a href="03-ficha.html" aria-label="Ver la ficha del Renault Sandero 2020"><img src="assets/renault_sandero_1.webp" alt="" width="1200" height="900" /></a>
+          <a href="03-ficha.html" aria-label="Ver la ficha del Renault Kangoo 2019"><img src="assets/renault_kangoo_2.webp" alt="" width="1200" height="900" /></a>
+          <a href="03-ficha.html" aria-label="Ver la ficha del Toyota Corolla 2014"><img src="assets/toyota_corolla_3.webp" alt="" width="900" height="1200" /></a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="close" id="contacto">
+      <p class="mark-big">Autos Demo</p>
+      <address>
+        Calle de Ejemplo 123, Ciudad de Ejemplo.<br />
+        <a href="tel:+5490000000000">+54 9 000 000 0000</a>
+      </address>
+      <p class="when">
+        Lun a Vie 9 a 18 hs. Sáb 9 a 13 hs.<br />
+        <a href="https://wa.me/5490000000000">Escribinos por WhatsApp</a>
+      </p>
+    </footer>
+
+    <script>
+      /*
+       * La tira se arrastra con el puntero. Sin este script queda el scroll
+       * horizontal nativo, con la barra y el teclado: nada de lo que se ve
+       * depende de que el script corra.
+       */
+      (() => {
+        const strip = document.querySelector("[data-drag]");
+        if (!strip) return;
+
+        let startX = 0;
+        let startLeft = 0;
+        let dragging = false;
+        let moved = false;
+
+        strip.addEventListener("pointerdown", (event) => {
+          if (event.pointerType === "touch") return;
+          dragging = true;
+          moved = false;
+          startX = event.clientX;
+          startLeft = strip.scrollLeft;
+          strip.classList.add("is-dragging");
+          strip.setPointerCapture(event.pointerId);
+        });
+
+        strip.addEventListener("pointermove", (event) => {
+          if (!dragging) return;
+          const delta = event.clientX - startX;
+          if (Math.abs(delta) > 3) moved = true;
+          strip.scrollLeft = startLeft - delta;
+        });
+
+        const end = (event) => {
+          if (!dragging) return;
+          dragging = false;
+          strip.classList.remove("is-dragging");
+          if (strip.hasPointerCapture(event.pointerId)) {
+            strip.releasePointerCapture(event.pointerId);
+          }
+        };
+
+        strip.addEventListener("pointerup", end);
+        strip.addEventListener("pointercancel", end);
+        strip.addEventListener("click", (event) => {
+          if (moved) {
+            event.preventDefault();
+            moved = false;
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
