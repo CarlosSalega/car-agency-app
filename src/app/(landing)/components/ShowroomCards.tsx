@@ -92,19 +92,29 @@ export function ShowroomCards({ site, cars }: ShowroomCardsProps) {
             transmissionLabels[car.transmission] ?? car.transmission,
           ].join(" · ");
 
-          const methods = (car.paymentMethods ?? []).map((method) =>
-            midSentence(
-              PAYMENT_METHOD_OPTIONS.find((option) => option.value === method)
-                ?.label ?? method,
-            ),
-          );
+          // Only the values this product has a label for name a payment method a
+          // visitor can act on. An enum value with no label — a newer one, or a
+          // bad row — contributes nothing instead of printing its raw name, and a
+          // car with none left prints no line at all.
+          const methods = (car.paymentMethods ?? []).flatMap((method) => {
+            const label = PAYMENT_METHOD_OPTIONS.find(
+              (option) => option.value === method,
+            )?.label;
+
+            return label ? [midSentence(label)] : [];
+          });
 
           return (
             <li key={car.id} className="bg-card flex flex-col">
+              {/* `skipSkeleton` is what keeps the photo painted without
+                  script: the skeleton path holds the image at `opacity-0` until
+                  its `load` listener runs, and the hero and the column already
+                  opt out for the same reason. */}
               <CarImage
                 imageKey={car.images[0] ?? null}
                 alt={car.title}
                 sizes="(max-width: 640px) 100vw, 33vw"
+                skipSkeleton
                 className="aspect-3/2"
               />
 

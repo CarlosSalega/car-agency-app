@@ -46,13 +46,34 @@ import { siteBasePath } from "@/site/paths";
  * or on a single status: each fetch takes a bounded slice and the filters below
  * are the rule. A larger window only ever adds candidates, never changes the
  * order.
+ *
+ * **`createdAt` is not a `Date` here.** Both reads go through `unstable_cache`,
+ * and a cache hit is `JSON.parse` of what was stored, so every date column comes
+ * back as an ISO string. The column therefore takes the order the query already
+ * returns (newest first) instead of re-sorting it, and the one comparison that
+ * genuinely needs a date normalises it through `Date` — a `getTime()` call on the
+ * asserted `Date` type is what threw `createdAt.getTime is not a function` on
+ * every cached request.
  */
 const FEATURED_COUNT = 3;
 const STOCK_COUNT = 6;
 const ZERO_KM_WINDOW = 12;
 const LATEST_WINDOW = 12;
 
-type PublicCar = Awaited<ReturnType<typeof getPublicCarsList>>[number];
+/**
+ * A published car as this page reads it: `Date` from Prisma, ISO string once the
+ * value has been through the data cache. The rest of what the selection touches
+ * (price, year, kilometres, status) is a primitive in both worlds.
+ */
+type PublicCar = Omit<
+  Awaited<ReturnType<typeof getPublicCarsList>>[number],
+  "createdAt"
+> & { createdAt: Date | string };
+
+/** A cached row's date is a string; `new Date` reads both shapes. */
+function timeOf(value: Date | string): number {
+  return new Date(value).getTime();
+}
 
 function byPriceThenId(a: PublicCar, b: PublicCar) {
   return a.price - b.price || a.id.localeCompare(b.id);
@@ -61,14 +82,8 @@ function byPriceThenId(a: PublicCar, b: PublicCar) {
 function byNewestYearThenCreated(a: PublicCar, b: PublicCar) {
   return (
     b.year - a.year ||
-    b.createdAt.getTime() - a.createdAt.getTime() ||
+    timeOf(b.createdAt) - timeOf(a.createdAt) ||
     a.id.localeCompare(b.id)
-  );
-}
-
-function byNewestCreated(a: PublicCar, b: PublicCar) {
-  return (
-    b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id)
   );
 }
 
@@ -76,6 +91,8 @@ function selectFeatured(
   zeroKmCandidates: PublicCar[],
   latestCandidates: PublicCar[],
 ): PublicCar[] {
+  // `km-asc` puts the `0 km` units first but says nothing about their price, so
+  // this one sort is genuinely ours — and it compares numbers, not dates.
   const zeroKm = zeroKmCandidates
     .filter((car) => car.status === "AVAILABLE" && car.kilometers === 0)
     .sort(byPriceThenId)
@@ -92,9 +109,12 @@ function selectFeatured(
 }
 
 function selectStock(latestCandidates: PublicCar[]): PublicCar[] {
+  // `getPublicLatestCars` is already ordered `createdAt` descending, so the column
+  // is the first six `AVAILABLE` rows in the order the query produced. Re-sorting
+  // would add nothing but a date comparison on a value the cache hands back as a
+  // string.
   return latestCandidates
     .filter((car) => car.status === "AVAILABLE")
-    .sort(byNewestCreated)
     .slice(0, STOCK_COUNT);
 }
 
