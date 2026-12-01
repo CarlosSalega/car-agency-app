@@ -4,7 +4,11 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { auth } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  writeTenantId,
+  TENANT_ANCHOR_REQUIRED_MESSAGE,
+} from "@/lib/tenants/context";
 import { isEmailConfigured } from "@/lib/email/send";
 
 /**
@@ -26,11 +30,23 @@ export async function POST(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
     const { id } = await params;
 
     const user = await prisma.user.findUnique({
       where: { id },
-      select: { id: true, email: true, emailVerified: true, isActive: true },
+      select: {
+        id: true,
+        email: true,
+        emailVerified: true,
+        isActive: true,
+        tenantId: true,
+      },
     });
 
     if (!user) {
@@ -73,12 +89,22 @@ export async function POST(
       headers: await headers(),
     });
 
+    const logTenantId =
+      (await writeTenantId(resolved.scope, user.tenantId)) ?? user.tenantId;
+
+    if (logTenantId === null) {
+      return NextResponse.json(
+        { error: TENANT_ANCHOR_REQUIRED_MESSAGE },
+        { status: 409 },
+      );
+    }
+
     await prisma.log.create({
       data: {
         action: "UPDATE",
         entity: "User",
         entityId: user.id,
-        tenantId: await getActiveTenantId(),
+        tenantId: logTenantId,
         userId: session.user.id,
       },
     });

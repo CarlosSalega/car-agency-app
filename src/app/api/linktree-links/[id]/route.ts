@@ -2,7 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  tenantWhere,
+  writeTenantId,
+} from "@/lib/tenants/context";
 
 export async function PUT(
   request: NextRequest,
@@ -14,10 +18,19 @@ export async function PUT(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const scope = resolved.scope;
     const { id } = await params;
     const data = await request.json();
 
-    const existing = await prisma.linkTreeLink.findUnique({ where: { id } });
+    const existing = await prisma.linkTreeLink.findUnique({
+      where: { id, ...tenantWhere(scope) },
+    });
     if (!existing) {
       return NextResponse.json(
         { error: "Enlace no encontrado" },
@@ -98,9 +111,8 @@ export async function PUT(
         action: "UPDATE",
         entity: "LinkTreeLink",
         entityId: link.id,
-        // Transitional single-tenant resolution (T6 replaces it with the
-        // session's tenant).
-        tenantId: await getActiveTenantId(),
+        tenantId:
+          (await writeTenantId(scope, existing.tenantId)) ?? existing.tenantId,
         userId: session.user.id,
       },
     });
@@ -129,15 +141,26 @@ export async function DELETE(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const scope = resolved.scope;
     const { id } = await params;
 
-    const existing = await prisma.linkTreeLink.findUnique({ where: { id } });
+    const existing = await prisma.linkTreeLink.findUnique({
+      where: { id, ...tenantWhere(scope) },
+    });
     if (!existing) {
       return NextResponse.json(
         { error: "Enlace no encontrado" },
         { status: 404 },
       );
     }
+
+    const tenantId = await writeTenantId(scope, existing.tenantId);
 
     await prisma.linkTreeLink.delete({ where: { id } });
 
@@ -146,7 +169,7 @@ export async function DELETE(
         action: "DELETE",
         entity: "LinkTreeLink",
         entityId: existing.id,
-        tenantId: await getActiveTenantId(),
+        tenantId: tenantId ?? existing.tenantId,
         userId: session.user.id,
       },
     });

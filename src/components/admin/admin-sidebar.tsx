@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { AdminLogo } from "@/components/admin";
+import { DealershipLink } from "@/components/onboarding/dealership-link";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,6 +53,12 @@ import type { AuthUser } from "@/types/auth";
  * block puts it. It is deliberately not also a separate item in the footer: two
  * sign-out affordances in the same panel is a duplicate.
  */
+
+/** What the sidebar's address block needs from the tenant row. */
+export interface AdminDealership {
+  readonly name: string;
+  readonly slug: string;
+}
 
 /** Initials for the menu trigger and the identity block. */
 function initialsOf(name: string | null, email: string): string {
@@ -180,7 +187,13 @@ function SidebarNavUser({ user }: { user: AuthUser }) {
   );
 }
 
-export function AdminSidebar({ user }: { user: AuthUser }) {
+export function AdminSidebar({
+  user,
+  dealership,
+}: {
+  user: AuthUser;
+  dealership?: AdminDealership | null;
+}) {
   const pathname = usePathname();
   const { state, isMobile, setOpenMobile } = useSidebar();
 
@@ -246,6 +259,28 @@ export function AdminSidebar({ user }: { user: AuthUser }) {
             })}
           </SidebarMenu>
         </SidebarGroup>
+
+        {/*
+         * The dealership's public address, where a person actually looks for it
+         * (T6). It used to live only on `/onboarding/listo`, which is a
+         * once-per-signup screen: the link is the thing the whole product exists
+         * to hand over, so the panel keeps it in reach, with the copy button,
+         * every day after.
+         *
+         * Hidden on the icon rail — the block is a URL, and 3rem of width shows
+         * a truncated fragment nobody can read or copy.
+         */}
+        {dealership ? (
+          <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+            <SidebarGroupLabel>Tu página</SidebarGroupLabel>
+            <div className="flex flex-col gap-2 px-2">
+              <p className="text-sidebar-foreground truncate text-sm font-medium">
+                {dealership.name}
+              </p>
+              <DealershipLink slug={dealership.slug} />
+            </div>
+          </SidebarGroup>
+        ) : null}
       </SidebarContent>
 
       <SidebarFooter>

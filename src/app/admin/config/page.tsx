@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ConfigTabs } from "@/components/config-tabs";
 import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/db";
-import { requireAuthSession } from "@/lib/auth";
+import { requireTenantScope } from "@/lib/auth/tenant-scope";
+import { tenantWhere } from "@/lib/tenants/context";
 
 export const dynamic = "force-dynamic";
 
@@ -24,14 +25,19 @@ export default async function ConfigPage({
           ? "linktree"
           : "brands";
   const currentPage = Number(params?.page) || 1;
-  const session = await requireAuthSession();
+  const { session, scope } = await requireTenantScope();
 
   if (session.user.role !== "ADMIN") {
     redirect("/admin");
   }
 
+  // The catalogue, the sellers and the public links are one dealership's data;
+  // the panel only ever edits its own (T6).
+  const inScope = tenantWhere(scope);
+
   const [brands, sellers, linkTreeLinks] = await Promise.all([
     prisma.brand.findMany({
+      where: inScope,
       orderBy: { name: "asc" },
       include: {
         models: {
@@ -40,9 +46,11 @@ export default async function ConfigPage({
       },
     }),
     prisma.seller.findMany({
+      where: inScope,
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     }),
     prisma.linkTreeLink.findMany({
+      where: inScope,
       orderBy: [
         { category: "asc" },
         { sortOrder: "asc" },

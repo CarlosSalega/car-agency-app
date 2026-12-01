@@ -2,7 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  writeTenantId,
+  TENANT_ANCHOR_REQUIRED_MESSAGE,
+} from "@/lib/tenants/context";
 
 export async function GET() {
   try {
@@ -46,6 +50,24 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+    // Settings are platform-level rows (no `tenantId`), but the audit entry needs
+    // one under the schema the slice runs on, so it is anchored to the dealership
+    // the platform operates on.
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const logTenantId = await writeTenantId(resolved.scope);
+
+    if (logTenantId === null) {
+      return NextResponse.json(
+        { error: TENANT_ANCHOR_REQUIRED_MESSAGE },
+        { status: 409 },
+      );
+    }
+
     const existingSetting = await prisma.settings.findUnique({
       where: { key: data.key.trim() },
     });
@@ -67,9 +89,7 @@ export async function POST(request: NextRequest) {
         action: "CREATE",
         entity: "Settings",
         entityId: setting.id,
-        // Settings are platform-level; the audit entry still needs a tenant
-        // under today's schema (transitional resolution, T6).
-        tenantId: await getActiveTenantId(),
+        tenantId: logTenantId,
         userId: session.user.id,
       },
     });

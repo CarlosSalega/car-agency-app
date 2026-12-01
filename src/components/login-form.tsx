@@ -151,6 +151,13 @@ export function LoginForm() {
           >
             ¿Olvidaste tu contraseña?
           </Link>
+
+          <Link
+            href="/signup"
+            className="text-muted-foreground hover:text-foreground block text-center text-sm underline-offset-4 hover:underline"
+          >
+            ¿No tenés cuenta? Creá tu concesionaria
+          </Link>
         </form>
       </CardContent>
     </Card>

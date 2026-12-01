@@ -3,11 +3,34 @@ import { NextResponse, type NextRequest } from "next/server";
 import { revalidateSellers } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  tenantWhere,
+  writeTenantId,
+  TENANT_ANCHOR_REQUIRED_MESSAGE,
+} from "@/lib/tenants/context";
 
+/**
+ * Seller list and creation, scoped to the caller's dealership (T6).
+ *
+ * The list is a scoped read: a seller carries a phone and an e-mail, and the car
+ * form reads this endpoint to fill its picker.
+ */
 export async function GET() {
   try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    }
+
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
     const sellers = await prisma.seller.findMany({
+      where: tenantWhere(resolved.scope),
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     });
 
@@ -26,6 +49,21 @@ export async function POST(request: NextRequest) {
     const session = await getSession();
     if (!session || session.user.role !== "ADMIN") {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    }
+
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const tenantId = await writeTenantId(resolved.scope);
+
+    if (tenantId === null) {
+      return NextResponse.json(
+        { error: TENANT_ANCHOR_REQUIRED_MESSAGE },
+        { status: 409 },
+      );
     }
 
     const data = await request.json();
@@ -55,9 +93,8 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
 
-    // Transitional single-tenant resolution (T6 replaces it with the session's
-    // tenant).
-    const tenantId = await getActiveTenantId();
+    // Per-tenant composites (T1): the same phone can belong to a seller in
+    // another dealership.
     const existingPhone = await prisma.seller.findUnique({
       where: { tenantId_phone: { tenantId, phone } },
     });

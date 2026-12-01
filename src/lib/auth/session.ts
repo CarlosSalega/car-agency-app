@@ -37,6 +37,12 @@ export type AuthSession = {
  * Returns `null` for an inactive user even though better-auth would happily
  * return the session: deactivating an account must invalidate it immediately,
  * which is what the old hand-rolled lookup guaranteed.
+ *
+ * `tenantId` reaches this mapping only because better-auth's user schema now
+ * declares it, and it is legitimately empty: a self-serve sign-up (S4) creates
+ * a role-OWNER user before the dealership exists -- the onboarding wizard (T5)
+ * links it -- so nothing downstream may treat a missing tenant as a broken
+ * session. The tenant-scoped reads and writes are T6's job.
  */
 export async function getSession(): Promise<AuthSession | null> {
   const result = await auth.api.getSession({ headers: await headers() });

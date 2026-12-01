@@ -4,9 +4,21 @@ import { revalidateCar, revalidateCars } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { ImageService } from "@/lib/images/image-service";
 import { CAR_FORBIDDEN_MESSAGE, canManageCar, getSession } from "@/lib/auth";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  tenantWhere,
+  writeTenantId,
+} from "@/lib/tenants/context";
 import { carSchema } from "@/lib/validations/car";
 
+/**
+ * One car, inside the caller's dealership (T6).
+ *
+ * Every lookup here carries the tenant filter as well as the id. A caller who
+ * names another dealership's car gets the same 404 a missing one gets: the panel
+ * has no business telling them the row exists, and `canManageCar` alone would,
+ * because it answers "did you create this car", not "may you see it".
+ */
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -17,10 +29,16 @@ export async function GET(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
     const { id } = await params;
 
-    const car = await prisma.car.findUnique({
-      where: { id, deletedAt: null },
+    const car = await prisma.car.findFirst({
+      where: { id, deletedAt: null, ...tenantWhere(resolved.scope) },
       include: {
         brand: true,
         model: true,
@@ -62,12 +80,18 @@ export async function DELETE(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const scope = resolved.scope;
     const { id } = await params;
 
-    // Transitional single-tenant resolution (T6 replaces it with the session's
-    // tenant).
-    const tenantId = await getActiveTenantId();
-    const car = await prisma.car.findUnique({ where: { id } });
+    const car = await prisma.car.findFirst({
+      where: { id, ...tenantWhere(scope) },
+    });
 
     if (!car) {
       return NextResponse.json(
@@ -80,6 +104,10 @@ export async function DELETE(
       return NextResponse.json({ success: true });
     }
 
+    // Users are per tenant, so a matching `userId` already means the same
+    // dealership; the check stays as the collaborator rule (only an ADMIN or the
+    // car's own author may delete it) and the scoped lookup above is what makes
+    // it a tenant rule too.
     if (!canManageCar(car, session.user)) {
       return NextResponse.json(
         { error: "No tienes permiso para eliminar este vehículo" },
@@ -99,12 +127,16 @@ export async function DELETE(
       },
     });
 
+    const logTenantId = await writeTenantId(scope, car.tenantId);
+
     await prisma.log.create({
       data: {
         action: "DELETE",
         entity: "Car",
         entityId: id,
-        tenantId,
+        // The audit entry follows the row it describes, so platform staff
+        // deleting a car still files the change under that dealership.
+        tenantId: logTenantId ?? car.tenantId,
         userId: session.user.id,
       },
     });
@@ -132,12 +164,15 @@ export async function PUT(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const scope = resolved.scope;
     const { id } = await params;
     const body = await request.json();
-
-    // Transitional single-tenant resolution (T6 replaces it with the session's
-    // tenant).
-    const tenantId = await getActiveTenantId();
 
     const parsed = carSchema.safeParse(body);
 
@@ -151,7 +186,9 @@ export async function PUT(
     const data = parsed.data;
     const hasSellerId = Object.prototype.hasOwnProperty.call(body, "sellerId");
 
-    const existingCar = await prisma.car.findUnique({ where: { id } });
+    const existingCar = await prisma.car.findFirst({
+      where: { id, ...tenantWhere(scope) },
+    });
 
     if (!existingCar) {
       return NextResponse.json(
@@ -168,8 +205,12 @@ export async function PUT(
     }
 
     const [brand, model] = await Promise.all([
-      prisma.brand.findUnique({ where: { id: data.brandId } }),
-      prisma.model.findUnique({ where: { id: data.modelId } }),
+      prisma.brand.findFirst({
+        where: { id: data.brandId, ...tenantWhere(scope) },
+      }),
+      prisma.model.findFirst({
+        where: { id: data.modelId, ...tenantWhere(scope) },
+      }),
     ]);
 
     if (!brand || !model) {
@@ -180,8 +221,8 @@ export async function PUT(
     }
 
     if (typeof data.sellerId === "string" && data.sellerId) {
-      const seller = await prisma.seller.findUnique({
-        where: { id: data.sellerId },
+      const seller = await prisma.seller.findFirst({
+        where: { id: data.sellerId, ...tenantWhere(scope) },
       });
 
       if (!seller || !seller.isActive) {
@@ -227,12 +268,14 @@ export async function PUT(
       },
     });
 
+    const logTenantId = await writeTenantId(scope, existingCar.tenantId);
+
     await prisma.log.create({
       data: {
         action: "UPDATE",
         entity: "Car",
         entityId: car.id,
-        tenantId,
+        tenantId: logTenantId ?? existingCar.tenantId,
         userId: session.user.id,
       },
     });

@@ -5,7 +5,12 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  tenantWhere,
+  writeTenantId,
+  TENANT_ANCHOR_REQUIRED_MESSAGE,
+} from "@/lib/tenants/context";
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,30 +19,41 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "10");
     const search = searchParams.get("search") || "";
     const skip = (page - 1) * limit;
 
-    const where: Prisma.UserWhereInput = search
-      ? {
-          OR: [
-            {
-              name: {
-                contains: search,
-                mode: "insensitive" as Prisma.QueryMode,
+    // Accounts belong to one dealership (S6); platform staff see all of them, a
+    // tenant user would only ever see their own staff.
+    const where: Prisma.UserWhereInput = {
+      ...tenantWhere(resolved.scope),
+      ...(search
+        ? {
+            OR: [
+              {
+                name: {
+                  contains: search,
+                  mode: "insensitive" as Prisma.QueryMode,
+                },
               },
-            },
-            {
-              email: {
-                contains: search,
-                mode: "insensitive" as Prisma.QueryMode,
+              {
+                email: {
+                  contains: search,
+                  mode: "insensitive" as Prisma.QueryMode,
+                },
               },
-            },
-          ],
-        }
-      : {};
+            ],
+          }
+        : {}),
+    };
 
     const [users, totalCount] = await Promise.all([
       prisma.user.findMany({
@@ -141,6 +157,37 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const role = data.role || "COLLABORATOR";
+    // A collaborator without a dealership could not reach a single tenant-scoped
+    // screen, so the account is attached to the dealership the request is made
+    // in. A platform ADMIN stays tenantless by design.
+    const tenantId =
+      role === "ADMIN" ? null : await writeTenantId(resolved.scope);
+
+    if (role !== "ADMIN" && tenantId === null) {
+      return NextResponse.json(
+        { error: TENANT_ANCHOR_REQUIRED_MESSAGE },
+        { status: 409 },
+      );
+    }
+
+    // The audit entry needs a dealership even when the created account is
+    // platform staff: it is filed under the one the platform operates on.
+    const logTenantId = tenantId ?? (await writeTenantId(resolved.scope));
+
+    if (logTenantId === null) {
+      return NextResponse.json(
+        { error: TENANT_ANCHOR_REQUIRED_MESSAGE },
+        { status: 409 },
+      );
+    }
+
     const hashedPassword = await hashPassword(data.password);
     // better-auth reads credentials from `Account`, not from a column on
     // `User`. `accountId` must equal the user id, so the id is generated here
@@ -152,7 +199,8 @@ export async function POST(request: NextRequest) {
         id: userId,
         name: data.name.trim(),
         email: data.email.trim().toLowerCase(),
-        role: data.role || "COLLABORATOR",
+        role,
+        tenantId,
         isActive: data.isActive !== undefined ? data.isActive : true,
         accounts: {
           create: {
@@ -178,9 +226,7 @@ export async function POST(request: NextRequest) {
         action: "CREATE",
         entity: "User",
         entityId: user.id,
-        // Platform-level action; the audit entry still needs a tenant under
-        // today's schema (transitional resolution, T6).
-        tenantId: await getActiveTenantId(),
+        tenantId: logTenantId,
         userId: session.user.id,
       },
     });

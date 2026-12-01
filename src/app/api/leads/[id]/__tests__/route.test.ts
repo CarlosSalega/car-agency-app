@@ -107,6 +107,23 @@ describe("PATCH /api/leads/[id]", () => {
     expect(state.logCreate).not.toHaveBeenCalled();
   });
 
+  it("answers 403 for a signed-in OWNER and writes nothing", async () => {
+    // A lead carries a visitor's personal data, and it belongs to one dealership
+    // (T6). The role gate is what keeps an owner of another dealership out; the
+    // tenant filter on the lookup is the second lock, so widening the gate later
+    // does not leak the row.
+    state.session.value = { user: { id: "owner-2", role: "OWNER" } };
+
+    const response = await PATCH(patchRequest("lead-1", { status: "WON" }), {
+      params: Promise.resolve({ id: "lead-1" }),
+    });
+
+    expect(response.status).toBe(403);
+    expect(state.leadFindUnique).not.toHaveBeenCalled();
+    expect(state.leadUpdate).not.toHaveBeenCalled();
+    expect(state.logCreate).not.toHaveBeenCalled();
+  });
+
   it("answers 404 for an unknown lead and writes nothing", async () => {
     state.leadFindUnique.mockImplementation(async () => null);
 

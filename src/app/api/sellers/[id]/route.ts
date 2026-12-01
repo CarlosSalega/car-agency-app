@@ -3,8 +3,19 @@ import { type NextRequest, NextResponse } from "next/server";
 import { revalidateSellers } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { getActiveTenantId } from "@/lib/tenants/active-tenant";
+import {
+  resolveTenantScope,
+  tenantWhere,
+  writeTenantId,
+} from "@/lib/tenants/context";
 
+/**
+ * One seller, inside the caller's dealership (T6).
+ *
+ * Every existence check is a scoped read: another dealership's seller answers
+ * 404, and the phone/e-mail uniqueness checks run against that seller's own
+ * dealership.
+ */
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -15,6 +26,13 @@ export async function PUT(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const scope = resolved.scope;
     const { id } = await params;
     const data = await request.json();
 
@@ -43,7 +61,10 @@ export async function PUT(
         { status: 400 },
       );
 
-    const existingSeller = await prisma.seller.findUnique({ where: { id } });
+    const existingSeller = await prisma.seller.findFirst({
+      where: { id, ...tenantWhere(scope) },
+      select: { id: true, tenantId: true },
+    });
     if (!existingSeller) {
       return NextResponse.json(
         { error: "Vendedor no encontrado" },
@@ -51,9 +72,15 @@ export async function PUT(
       );
     }
 
-    // Transitional single-tenant resolution (T6 replaces it with the session's
-    // tenant).
-    const tenantId = await getActiveTenantId();
+    const tenantId = await writeTenantId(scope, existingSeller.tenantId);
+
+    if (tenantId === null) {
+      return NextResponse.json(
+        { error: "Vendedor no encontrado" },
+        { status: 404 },
+      );
+    }
+
     const existingPhone = await prisma.seller.findUnique({
       where: { tenantId_phone: { tenantId, phone } },
     });
@@ -118,10 +145,17 @@ export async function DELETE(
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const resolved = await resolveTenantScope(session.user);
+
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 403 });
+    }
+
+    const scope = resolved.scope;
     const { id } = await params;
 
-    const seller = await prisma.seller.findUnique({
-      where: { id },
+    const seller = await prisma.seller.findFirst({
+      where: { id, ...tenantWhere(scope) },
       include: {
         _count: { select: { cars: true } },
       },
@@ -141,7 +175,7 @@ export async function DELETE(
       );
     }
 
-    const tenantId = await getActiveTenantId();
+    const tenantId = await writeTenantId(scope, seller.tenantId);
 
     await prisma.seller.delete({ where: { id } });
 
@@ -150,7 +184,7 @@ export async function DELETE(
         action: "DELETE",
         entity: "Seller",
         entityId: id,
-        tenantId,
+        tenantId: tenantId ?? seller.tenantId,
         userId: session.user.id,
       },
     });
